@@ -1,0 +1,19 @@
+erDiagram
+    CATEGORY ||--o{ INPUT : has
+    CATEGORY ||--o{ CATEGORY : parent_of
+
+    CATEGORY {
+        INTEGER category_id PK "Primary key"
+        TEXT category_name "Category name"
+        TEXT category_type "Income or expense"
+        INTEGER parent_category_id FK "Optional parent category reference"
+    }
+
+    INPUT {
+        INTEGER id PK "Primary key"
+        TEXT type "Income or expense"
+        REAL amount "Transaction amount"
+        INTEGER category_id FK "Reference to CATEGORY.category_id"
+        TEXT description "Optional description"
+        TEXT transaction_datetime "Stored transaction date/time"
+    }
