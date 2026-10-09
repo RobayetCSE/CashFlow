@@ -11,11 +11,10 @@ import 'package:icofont_flutter/icofont_flutter.dart';
 import 'package:intl/intl.dart';
 // ignore: import_of_legacy_library_into_null_safe
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
-import 'package:money_assistant_2608/project/classes/category_item.dart';
-import 'package:money_assistant_2608/project/classes/constants.dart';
-import 'package:money_assistant_2608/project/localization/methods.dart';
+import 'package:cashflow/project/classes/category_item.dart';
+import 'package:cashflow/project/classes/constants.dart';
+import 'package:cashflow/project/localization/methods.dart';
 // ignore: import_of_legacy_library_into_null_safe
-import 'package:outline_material_icons/outline_material_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final sharedPrefs = SharedPrefs();
@@ -167,7 +166,7 @@ class SharedPrefs {
       ]);
 
       saveItems('Transport', [
-        categoryItem(OMIcons.commute, 'Transport'),
+        categoryItem(Icons.commute, 'Transport'),
         categoryItem(Icons.local_gas_station, 'Fuel'),
         categoryItem(Icons.local_parking, 'Parking'),
         categoryItem(IcoFontIcons.toolsBag, 'Services & Maintenance'),

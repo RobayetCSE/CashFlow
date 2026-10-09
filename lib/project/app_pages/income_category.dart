@@ -1,10 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:money_assistant_2608/project/classes/app_bar.dart';
-import 'package:money_assistant_2608/project/classes/constants.dart';
-import 'package:money_assistant_2608/project/localization/methods.dart';
-import 'package:money_assistant_2608/project/provider.dart';
+import 'package:cashflow/project/classes/app_bar.dart';
+import 'package:cashflow/project/classes/constants.dart';
+import 'package:cashflow/project/localization/methods.dart';
+import 'package:cashflow/project/provider.dart';
 import 'package:provider/provider.dart';
 
 import 'add_category.dart';

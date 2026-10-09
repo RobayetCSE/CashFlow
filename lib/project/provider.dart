@@ -1,6 +1,6 @@
 import 'package:flutter/cupertino.dart';
-import 'package:money_assistant_2608/project/classes/category_item.dart';
-import 'package:money_assistant_2608/project/database_management/shared_preferences_services.dart';
+import 'package:cashflow/project/classes/category_item.dart';
+import 'package:cashflow/project/database_management/shared_preferences_services.dart';
 
 import 'classes/input_model.dart';
 import 'database_management/sqflite_services.dart';

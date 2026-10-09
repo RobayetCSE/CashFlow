@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:money_assistant_2608/project/classes/constants.dart';
-import 'package:money_assistant_2608/project/database_management/shared_preferences_services.dart';
-import 'package:money_assistant_2608/project/localization/language.dart';
-import 'package:money_assistant_2608/project/localization/methods.dart';
+import 'package:cashflow/project/classes/constants.dart';
+import 'package:cashflow/project/database_management/shared_preferences_services.dart';
+import 'package:cashflow/project/localization/language.dart';
+import 'package:cashflow/project/localization/methods.dart';
 import 'package:provider/provider.dart';
 
 import '../provider.dart';

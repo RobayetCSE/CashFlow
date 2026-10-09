@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:money_assistant_2608/project/auth_pages/sign_in.dart';
+import 'package:cashflow/project/auth_pages/sign_in.dart';
 import 'database_management/shared_preferences_services.dart';
 import 'localization/app_localization.dart';
 import 'home.dart';

@@ -1,8 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import 'package:money_assistant_2608/project/classes/constants.dart';
-import 'package:money_assistant_2608/project/localization/methods.dart';
+import 'package:cashflow/project/classes/constants.dart';
+import 'package:cashflow/project/localization/methods.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 class CustomToast extends StatelessWidget {
