@@ -16,3 +16,6 @@ backend/node_modules/
 backend/*.sqlite
 backend/*.sqlite-shm
 backend/*.sqlite-wal
+
+# Old Firebase config is not used by the active demo app
+ios/Runner/GoogleService-Info.plist
