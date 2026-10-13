@@ -1,67 +1,62 @@
-# CASHFLOW - DATABASE ERD
+# CashFlow — Entity Relationship Diagram (ERD)
 
-This project’s SQLite schema was verified against the app’s active database creation and migration logic in `lib/project/database_management/sqflite_services.dart`.
+The final ERD is [`../Cashflow_ERD.pdf`](../Cashflow_ERD.pdf). This is the schema implemented by the REST API in `backend/server.js`.
 
-## Verified database tables
+## Tables
 
-### CATEGORY
+- **users** (`user_id` PK): username, email, password hash placeholder, created timestamp.
+- **categories** (`category_id` PK, `user_id` FK): category name, income/expense type and icon.
+- **transactions** (`transaction_id` PK, `user_id` FK, `category_id` FK): type, amount, description, date and time.
+- **budgets** (`budget_id` PK, `user_id` FK, `category_id` FK): spending limit and month.
 
-```sql
-CREATE TABLE category (
-  category_id INTEGER PRIMARY KEY AUTOINCREMENT,
-  category_name TEXT NOT NULL,
-  category_type TEXT NOT NULL,
-  parent_category_id INTEGER NULL,
-  FOREIGN KEY (parent_category_id) REFERENCES category(category_id)
-);
-```
+## Relationships
 
-### INPUT
+- One user owns many categories.
+- One user owns many transactions.
+- One user owns many budgets.
+- One category can be referenced by many transactions and budgets.
 
-```sql
-CREATE TABLE input (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  type TEXT NOT NULL,
-  amount REAL NOT NULL,
-  category_id INTEGER NOT NULL,
-  description TEXT,
-  transaction_datetime TEXT NOT NULL,
-  FOREIGN KEY (category_id) REFERENCES category(category_id)
-);
-```
-
-## ER diagram
+## Mermaid source
 
 ```mermaid
 erDiagram
-    CATEGORY ||--o{ INPUT : has
-    CATEGORY ||--o{ CATEGORY : parent_of
+    USERS ||--o{ CATEGORIES : owns
+    USERS ||--o{ TRANSACTIONS : records
+    USERS ||--o{ BUDGETS : sets
+    CATEGORIES ||--o{ TRANSACTIONS : classifies
+    CATEGORIES ||--o{ BUDGETS : limits
 
-    CATEGORY {
-        INTEGER category_id PK "Primary key"
-        TEXT category_name "Category name"
-        TEXT category_type "Income or expense"
-        INTEGER parent_category_id FK "Optional parent category reference"
+    USERS {
+      INTEGER user_id PK
+      TEXT username UK
+      TEXT email UK
+      TEXT password_hash
+      DATETIME created_at
     }
-
-    INPUT {
-        INTEGER id PK "Primary key"
-        TEXT type "Income or expense"
-        REAL amount "Transaction amount"
-        INTEGER category_id FK "Reference to CATEGORY.category_id"
-        TEXT description "Optional description"
-        TEXT transaction_datetime "Stored transaction date/time"
+    CATEGORIES {
+      INTEGER category_id PK
+      INTEGER user_id FK
+      TEXT name
+      TEXT type
+      TEXT icon
+    }
+    TRANSACTIONS {
+      INTEGER transaction_id PK
+      INTEGER user_id FK
+      INTEGER category_id FK
+      TEXT type
+      REAL amount
+      TEXT description
+      DATE date
+      TEXT time
+    }
+    BUDGETS {
+      INTEGER budget_id PK
+      INTEGER user_id FK
+      INTEGER category_id FK
+      REAL limit_amount
+      TEXT month
     }
 ```
 
-## Relationship summary
-
-1. `CATEGORY` to `INPUT`: one category can be assigned to many transactions.
-2. `CATEGORY` to `CATEGORY`: one parent category can have many child categories, and the parent reference is optional.
-
-## Key validation notes
-
-- `category_id` is the foreign key on `INPUT` and references `CATEGORY.category_id`.
-- `parent_category_id` is optional and references the same `CATEGORY` table to represent parent/child category hierarchies.
-- Input row dates and times are stored as a single `transaction_datetime` value after migration from the older `date` and `time` fields.
-- This ERD matches the code in the migration and the final SQLite schema, and it intentionally excludes extra tables or columns that are not implemented in the app.
+The API seeds demo categories and 30 sample transactions on first run so pagination is visible immediately. The `budgets` table is present in the schema for ERD consistency; budget endpoints are outside the required class-demo scope.
