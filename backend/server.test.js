@@ -59,6 +59,12 @@ test('POST validates data, creates a record, and DELETE removes it', async () =>
   assert.equal(created.status, 201);
   const body = await created.json();
   assert.equal(body.data.description, 'Automated test');
+  const updated = await fetch(`${base}/api/transactions/${body.data.transaction_id}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ amount: 125, description: 'Updated automated test' }),
+  });
+  assert.equal(updated.status, 200);
+  assert.equal((await updated.json()).data.amount, 125);
   const deleted = await fetch(`${base}/api/transactions/${body.data.transaction_id}`, { method: 'DELETE' });
   assert.equal(deleted.status, 200);
 });
