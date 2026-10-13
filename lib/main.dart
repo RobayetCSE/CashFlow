@@ -1,8 +1,39 @@
-// @dart=2.9
+import 'package:flutter/material.dart';
+import 'project/app_pages/transactions_page.dart';
 
+void main() {
+  runApp(const CashFlowApp());
+}
 
-import 'package:cashflow/project/real_main.dart';
+class CashFlowApp extends StatelessWidget {
+  const CashFlowApp({super.key});
 
-void main() async {
-  realMain();
+  @override
+  Widget build(BuildContext context) {
+    const seed = Color(0xFF176B5B);
+    return MaterialApp(
+      title: 'CashFlow',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: seed),
+        scaffoldBackgroundColor: const Color(0xFFF5F7F7),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: seed,
+          foregroundColor: Colors.white,
+          centerTitle: false,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFDDE5E3)),
+          ),
+        ),
+      ),
+      home: const TransactionsPage(),
+    );
+  }
 }
