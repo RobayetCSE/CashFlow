@@ -1,0 +1,64 @@
+<mxfile host="app.diagrams.net" modified="2026-10-13T00:00:00.000Z" agent="Mozilla/5.0" version="24.4.0" type="device">
+  <diagram id="cashflow-erd" name="CashFlow — Entity Relationship Diagram">
+    <mxGraphModel dx="1200" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="title" value="CashFlow — Entity Relationship Diagram" style="text;html=1;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="260" y="20" width="520" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="layer1" value="" style="locked=1;" parent="1"/>
+
+        <mxCell id="users" value="&lt;b&gt;users&lt;/b&gt;&lt;br/&gt;user_id PK&lt;br/&gt;username UNIQUE, NOT NULL&lt;br/&gt;email UNIQUE, NOT NULL&lt;br/&gt;password_hash NOT NULL DEFAULT 'demo-only'&lt;br/&gt;created_at NOT NULL DEFAULT CURRENT_TIMESTAMP" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#EAF4F4;strokeColor=#2E6F73;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="80" y="120" width="270" height="150" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="categories" value="&lt;b&gt;categories&lt;/b&gt;&lt;br/&gt;category_id PK&lt;br/&gt;user_id FK&lt;br/&gt;name NOT NULL&lt;br/&gt;type NOT NULL CHECK(type IN ('income','expense'))&lt;br/&gt;icon NOT NULL DEFAULT 'category'" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#EEF7EE;strokeColor=#3E7E52;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="430" y="120" width="330" height="150" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="transactions" value="&lt;b&gt;transactions&lt;/b&gt;&lt;br/&gt;transaction_id PK&lt;br/&gt;user_id FK&lt;br/&gt;category_id FK&lt;br/&gt;type NOT NULL CHECK(type IN ('income','expense'))&lt;br/&gt;amount REAL NOT NULL CHECK(amount &gt; 0)&lt;br/&gt;description NOT NULL DEFAULT ''&lt;br/&gt;date NOT NULL&lt;br/&gt;time NOT NULL DEFAULT '12:00'" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#F8F1E7;strokeColor=#B7791F;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="430" y="340" width="360" height="190" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="budgets" value="&lt;b&gt;budgets&lt;/b&gt;&lt;br/&gt;budget_id PK&lt;br/&gt;user_id FK&lt;br/&gt;category_id FK&lt;br/&gt;limit_amount REAL NOT NULL CHECK(limit_amount &gt; 0)&lt;br/&gt;month NOT NULL" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=8;fillColor=#F6EEF9;strokeColor=#7A4E9E;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="80" y="340" width="290" height="150" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="edge_users_categories" value="owns" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;endFill=0;strokeWidth=1.5;" parent="1" source="users" target="categories" edge="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="edge_users_transactions" value="records" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;endFill=0;strokeWidth=1.5;" parent="1" source="users" target="transactions" edge="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="edge_categories_transactions" value="classifies" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;endFill=0;strokeWidth=1.5;" parent="1" source="categories" target="transactions" edge="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="edge_users_budgets" value="defines" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;endFill=0;strokeWidth=1.5;" parent="1" source="users" target="budgets" edge="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="edge_categories_budgets" value="limits" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;endFill=0;strokeWidth=1.5;" parent="1" source="categories" target="budgets" edge="1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="card1" value="1:N" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="350" y="170" width="70" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="card2" value="1:N" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="300" y="250" width="70" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="card3" value="1:N" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="560" y="290" width="70" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="card4" value="1:N" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="180" y="300" width="70" height="20" as="geometry"/>
+        </mxCell>
+        <mxCell id="card5" value="1:N" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+          <mxGeometry x="430" y="298" width="70" height="20" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

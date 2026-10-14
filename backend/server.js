@@ -4,6 +4,7 @@ const { DatabaseSync } = require('node:sqlite');
 
 const PORT = Number(process.env.PORT || 3000);
 const DB_PATH = process.env.CASHFLOW_DB || path.join(__dirname, 'cashflow.sqlite');
+const VALID_TYPES = ['income', 'expense'];
 
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
@@ -112,31 +113,50 @@ function createApiServer(dbPath = DB_PATH) {
       }
       if (req.method === 'GET' && pathname === '/api/categories') {
         const type = url.searchParams.get('type');
-        if (type && !['income', 'expense'].includes(type)) return json(res, 400, { error: 'type must be income or expense' });
+        if (type && !VALID_TYPES.includes(type)) return json(res, 400, { error: 'type must be income or expense' });
         const rows = type
           ? db.prepare('SELECT category_id, name AS category_name, type, icon FROM categories WHERE user_id=? AND type=? ORDER BY name').all(userId, type)
           : db.prepare('SELECT category_id, name AS category_name, type, icon FROM categories WHERE user_id=? ORDER BY name').all(userId);
         return json(res, 200, { data: rows });
       }
       if (req.method === 'GET' && pathname === '/api/transactions') {
-        const page = Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1);
-        const limit = Math.min(100, Math.max(1, Number.parseInt(url.searchParams.get('limit') || '10', 10) || 10));
+        const pageValue = url.searchParams.get('page');
+        const limitValue = url.searchParams.get('limit');
+        const page = parsePositiveInteger(pageValue, 'page');
+        const limit = parsePositiveInteger(limitValue, 'limit', 10, 100);
+        if (page.error) return json(res, 400, { error: page.error });
+        if (limit.error) return json(res, 400, { error: limit.error });
+
         const type = url.searchParams.get('type');
-        if (type && !['income', 'expense'].includes(type)) return json(res, 400, { error: 'type must be income or expense' });
-        const where = type ? 'WHERE t.user_id=? AND t.type=?' : 'WHERE t.user_id=?';
-        const args = type ? [userId, type] : [userId];
-        const total = db.prepare(`SELECT COUNT(*) AS total FROM transactions t ${where}`).get(...args).total;
+        const categoryId = url.searchParams.get('category_id');
+        if (type && !VALID_TYPES.includes(type)) return json(res, 400, { error: 'type must be income or expense' });
+        if (categoryId !== null && categoryId !== '' && !/^\d+$/.test(categoryId)) return json(res, 400, { error: 'category_id must be a positive integer' });
+
+        const where = ['t.user_id=?'];
+        const args = [userId];
+        if (type) {
+          where.push('t.type=?');
+          args.push(type);
+        }
+        if (categoryId !== null && categoryId !== '') {
+          const parsedCategoryId = Number(categoryId);
+          if (parsedCategoryId <= 0) return json(res, 400, { error: 'category_id must be a positive integer' });
+          where.push('t.category_id=?');
+          args.push(parsedCategoryId);
+        }
+        const whereSql = `WHERE ${where.join(' AND ')}`;
+        const total = db.prepare(`SELECT COUNT(*) AS total FROM transactions t ${whereSql}`).get(...args).total;
         const rows = db.prepare(`SELECT t.transaction_id,t.user_id,t.category_id,c.name AS category_name,t.type,t.amount,t.description,t.date,t.time
-          FROM transactions t JOIN categories c ON c.category_id=t.category_id ${where}
-          ORDER BY t.date DESC,t.transaction_id DESC LIMIT ? OFFSET ?`).all(...args, limit, (page - 1) * limit);
-        return json(res, 200, { data: rows, page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) });
+          FROM transactions t JOIN categories c ON c.category_id=t.category_id ${whereSql}
+          ORDER BY t.date DESC,t.transaction_id DESC LIMIT ? OFFSET ?`).all(...args, limit.value, (page.value - 1) * limit.value);
+        return json(res, 200, { data: rows, page: page.value, limit: limit.value, total, totalPages: Math.max(1, Math.ceil(total / limit.value)) });
       }
       if (req.method === 'POST' && pathname === '/api/transactions') {
         const body = await readBody(req);
-        const error = validateTransaction(body, db, userId);
-        if (error) return json(res, 400, { error });
+        const normalized = normalizeTransactionPayload(body, db, userId);
+        if (normalized.error) return json(res, 400, { error: normalized.error });
         const result = db.prepare('INSERT INTO transactions(user_id,category_id,type,amount,description,date,time) VALUES(?,?,?,?,?,?,?)')
-          .run(userId, Number(body.category_id), body.type, body.amount, String(body.description || '').slice(0, 300), body.date, String(body.time || '12:00').slice(0, 5));
+          .run(userId, Number(normalized.category_id), normalized.type, normalized.amount, normalized.description, normalized.date, normalized.time);
         return json(res, 201, { data: getTransaction(db, Number(result.lastInsertRowid)) });
       }
       const match = pathname.match(/^\/api\/transactions\/(\d+)$/);
@@ -146,6 +166,8 @@ function createApiServer(dbPath = DB_PATH) {
         if (!current) return json(res, 404, { error: 'transaction not found' });
         const body = await readBody(req);
         const merged = {
+          ...current,
+          ...body,
           type: body.type ?? current.type,
           amount: body.amount ?? current.amount,
           description: body.description ?? current.description,
@@ -153,10 +175,10 @@ function createApiServer(dbPath = DB_PATH) {
           time: body.time ?? current.time,
           category_id: body.category_id ?? current.category_id,
         };
-        const error = validateTransaction(merged, db, userId);
-        if (error) return json(res, 400, { error });
+        const normalized = normalizeTransactionPayload(merged, db, userId);
+        if (normalized.error) return json(res, 400, { error: normalized.error });
         db.prepare('UPDATE transactions SET category_id=?,type=?,amount=?,description=?,date=?,time=? WHERE transaction_id=? AND user_id=?')
-          .run(Number(merged.category_id), merged.type, merged.amount, String(merged.description || '').slice(0, 300), merged.date, String(merged.time || '12:00').slice(0, 5), id, userId);
+          .run(Number(normalized.category_id), normalized.type, normalized.amount, normalized.description, normalized.date, normalized.time, id, userId);
         return json(res, 200, { data: getTransaction(db, id) });
       }
       if (match && req.method === 'DELETE') {
@@ -184,15 +206,48 @@ function getTransaction(db, id) {
     FROM transactions t JOIN categories c ON c.category_id=t.category_id WHERE t.transaction_id=?`).get(id);
 }
 
-function validateTransaction(body, db, userId) {
-  if (!body || !['income', 'expense'].includes(body.type)) return 'type must be income or expense';
-  if (typeof body.amount !== 'number' || !Number.isFinite(body.amount) || body.amount <= 0) return 'amount must be a positive number';
-  if (!Number.isInteger(Number(body.category_id))) return 'category_id is required';
-  if (typeof body.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return 'date must use YYYY-MM-DD';
-  const category = db.prepare('SELECT category_id,type FROM categories WHERE category_id=? AND user_id=?').get(Number(body.category_id), userId);
-  if (!category) return 'category does not exist';
-  if (category.type !== body.type) return 'category type must match transaction type';
-  return null;
+function normalizeTransactionPayload(body, db, userId) {
+  if (!body || typeof body !== 'object') return { error: 'request body is required' };
+
+  const rawType = typeof body.type === 'string' ? body.type.trim().toLowerCase() : body.type;
+  if (!VALID_TYPES.includes(rawType)) return { error: 'type must be income or expense' };
+
+  const numericAmount = Number(body.amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) return { error: 'amount must be a positive number' };
+
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  if (!description) return { error: 'description is required' };
+
+  const date = typeof body.date === 'string' ? body.date.trim() : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00`))) return { error: 'date must use YYYY-MM-DD' };
+
+  const categoryId = Number(body.category_id);
+  if (!Number.isInteger(categoryId) || categoryId <= 0) return { error: 'category_id is required' };
+
+  const category = db.prepare('SELECT category_id,type FROM categories WHERE category_id=? AND user_id=?').get(categoryId, userId);
+  if (!category) return { error: 'category does not exist' };
+  if (category.type !== rawType) return { error: 'category type must match transaction type' };
+
+  const timeRaw = typeof body.time === 'string' ? body.time.trim() : '12:00';
+  const time = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(timeRaw) ? timeRaw.slice(0, 5) : '12:00';
+
+  return {
+    type: rawType,
+    amount: numericAmount,
+    description,
+    date,
+    category_id: categoryId,
+    time,
+  };
+}
+
+function parsePositiveInteger(value, name, defaultValue = 1, maxValue = Number.MAX_SAFE_INTEGER) {
+  const raw = value ?? `${defaultValue}`;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > maxValue) {
+    return { error: `${name} must be a positive integer between 1 and ${maxValue}` };
+  }
+  return { value: parsed };
 }
 
 function readBody(req) {

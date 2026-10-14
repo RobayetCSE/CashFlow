@@ -1,37 +1,41 @@
 erDiagram
     USERS ||--o{ CATEGORIES : owns
     USERS ||--o{ TRANSACTIONS : records
-    USERS ||--o{ BUDGETS : sets
+    USERS ||--o{ BUDGETS : defines
     CATEGORIES ||--o{ TRANSACTIONS : classifies
     CATEGORIES ||--o{ BUDGETS : limits
+
     USERS {
-      INTEGER user_id PK
-      TEXT username UK
-      TEXT email UK
-      TEXT password_hash
-      DATETIME created_at
+        INTEGER user_id PK "AUTOINCREMENT"
+        TEXT username UK "NOT NULL"
+        TEXT email UK "NOT NULL"
+        TEXT password_hash "NOT NULL DEFAULT 'demo-only'"
+        TEXT created_at "NOT NULL DEFAULT CURRENT_TIMESTAMP"
     }
+
     CATEGORIES {
-      INTEGER category_id PK
-      INTEGER user_id FK
-      TEXT name
-      TEXT type
-      TEXT icon
+        INTEGER category_id PK "AUTOINCREMENT"
+        INTEGER user_id FK "NOT NULL REFERENCES users(user_id)"
+        TEXT name "NOT NULL"
+        TEXT type "NOT NULL CHECK (type IN ('income','expense'))"
+        TEXT icon "NOT NULL DEFAULT 'category'"
     }
+
     TRANSACTIONS {
-      INTEGER transaction_id PK
-      INTEGER user_id FK
-      INTEGER category_id FK
-      TEXT type
-      REAL amount
-      TEXT description
-      DATE date
-      TEXT time
+        INTEGER transaction_id PK "AUTOINCREMENT"
+        INTEGER user_id FK "NOT NULL REFERENCES users(user_id)"
+        INTEGER category_id FK "NOT NULL REFERENCES categories(category_id)"
+        TEXT type "NOT NULL CHECK (type IN ('income','expense'))"
+        REAL amount "NOT NULL CHECK (amount > 0)"
+        TEXT description "NOT NULL DEFAULT ''"
+        TEXT date "NOT NULL"
+        TEXT time "NOT NULL DEFAULT '12:00'"
     }
+
     BUDGETS {
-      INTEGER budget_id PK
-      INTEGER user_id FK
-      INTEGER category_id FK
-      REAL limit_amount
-      TEXT month
+        INTEGER budget_id PK "AUTOINCREMENT"
+        INTEGER user_id FK "NOT NULL REFERENCES users(user_id)"
+        INTEGER category_id FK "NOT NULL REFERENCES categories(category_id)"
+        REAL limit_amount "NOT NULL CHECK (limit_amount > 0)"
+        TEXT month "NOT NULL"
     }

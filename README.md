@@ -1,128 +1,175 @@
 # CashFlow — Personal Income & Expense Tracker
 
-CashFlow is a Flutter application backed by a Node.js REST API and an SQLite database. It is prepared for the Software/App Development class evaluation and demonstrates an ERD, Git version history, a modern frontend framework, working REST endpoints, form fields/dropdowns, and server-side pagination.
+CashFlow is a university project that uses Flutter for the frontend and a Node.js + SQLite API for the backend. The project demonstrates an ERD, real Git history, a modern frontend, working REST endpoints, multiple form controls, and server-side pagination.
 
-## Evaluation checklist
+## Six grading requirements
 
-| Requirement | Where to demonstrate it |
+| Requirement | Status |
 |---|---|
-| ERD | `Cashflow_ERD.pdf`; matching source in `docs/ERD.md` and `docs/ERD.mmd` |
-| Git / modern workflow | `.git` history; use small commits and push the repository to GitHub (instructions below) |
-| Modern frontend framework | Flutter / Dart app in `lib/` |
-| RESTful API | `backend/server.js`; endpoints listed below |
-| Multiple text boxes and dropdowns | Amount, Description, Date fields; Type, Category, and Filter dropdowns in the Flutter UI |
-| Pagination | API `page`/`limit` parameters and Previous/Next controls in the app; seed data includes 30 transactions |
+| ERD | Implemented and documented |
+| Git / workflow | Real local Git repository with commit history |
+| Modern frontend framework | Flutter app is active |
+| RESTful API | Node.js API is active and tested |
+| Multiple text boxes and dropdowns | Implemented in the dashboard |
+| Pagination | Implemented server-side and wired to the UI |
 
-## Requirements
+## Technology stack
 
-- Flutter SDK and Dart (Flutter's bundled Dart is fine)
-- Node.js 18 or newer and npm
+- Flutter + Dart
+- Node.js + SQLite
+- HTTP communication between frontend and backend
 
-## Run the API first
+## Project structure
 
-Open a terminal in the project root:
-
-```bash
-cd backend
-npm start
+```text
+CashFlow/
+├── backend/
+│   ├── server.js
+│   ├── server.test.js
+│   ├── package.json
+│   └── cashflow.sqlite (created automatically)
+├── docs/
+│   ├── API.md
+│   ├── DEMO_CHECKLIST.md
+│   ├── ERD.md
+│   ├── ERD.mmd
+│   └── PROJECT_AUDIT.md
+├── lib/
+│   ├── main.dart
+│   └── project/app_pages/transactions_page.dart
+├── test/
+│   └── widget_test.dart
+├── .gitignore
+├── analysis_options.yaml
+├── Cashflow_ERD.pdf
+├── pubspec.yaml
+├── README.md
+└── legacy/ (reference only; not the active app)
 ```
 
-The backend uses Node.js built-ins and SQLite, so no third-party npm packages or internet download are required. The API listens at `http://localhost:3000`. It creates `backend/cashflow.sqlite` automatically and seeds a demo user, eight categories and 30 sample transactions on the first run. The database file is ignored by Git.
+## Active app entry point
 
-Quick API checks in a second terminal:
+- `lib/main.dart` is the active Flutter entry point.
+- `lib/project/app_pages/transactions_page.dart` contains the real dashboard.
 
-```bash
-curl http://localhost:3000/api/health
-curl 'http://localhost:3000/api/transactions?page=1&limit=10'
-curl 'http://localhost:3000/api/categories?type=expense'
+## Database schema and ERD
+
+The real schema created by `backend/server.js` is:
+
+- `users(user_id PK, username UNIQUE, email UNIQUE, password_hash, created_at)`
+- `categories(category_id PK, user_id FK, name, type, icon)`
+- `transactions(transaction_id PK, user_id FK, category_id FK, type, amount, description, date, time)`
+- `budgets(budget_id PK, user_id FK, category_id FK, limit_amount, month)`
+
+The ERD is documented in:
+
+- `docs/ERD.md`
+- `docs/ERD.mmd`
+- `Cashflow_ERD.pdf`
+
+## API endpoints
+
+Base URL:
+
+```text
+http://localhost:3000/api
 ```
-
-### REST endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/health` | Check that the API is running |
-| GET | `/api/categories` | List categories; optional `?type=income` or `?type=expense` |
-| GET | `/api/transactions?page=1&limit=10` | Paginated transactions; optional `&type=income` or `&type=expense` |
+| GET | `/api/health` | API health check |
+| GET | `/api/categories` | List categories |
+| GET | `/api/transactions` | Paginated list with optional `page`, `limit`, `type`, `category_id` |
 | POST | `/api/transactions` | Create a transaction |
 | PUT | `/api/transactions/:id` | Update a transaction |
 | DELETE | `/api/transactions/:id` | Delete a transaction |
 
-Example POST body:
+See `docs/API.md` for full request and response examples.
 
-```json
-{
-  "type": "expense",
-  "amount": 180,
-  "description": "Lunch at campus",
-  "date": "2026-10-13",
-  "category_id": 3
-}
-```
+## Prerequisites
 
-The list endpoint responds with `data`, `page`, `limit`, `total`, and `totalPages`. Invalid amounts, dates, transaction types and mismatched categories return HTTP 400 with an error message.
+- Flutter SDK installed
+- Node.js 18+ installed
+- npm available
 
-## Run the Flutter app
-
-In a second terminal, from the project root:
+## Backend setup and launch
 
 ```bash
+cd /home/ronok/lab/CashFlow/backend
+npm install
+npm start
+```
+
+The API starts on `http://localhost:3000` and creates its SQLite file automatically if it does not exist.
+
+## Flutter setup and launch
+
+```bash
+cd /home/ronok/lab/CashFlow
 flutter pub get
 flutter run -d web-server --web-port 8080
 ```
 
-Keep the API terminal running while you use the app. Then open `http://localhost:8080` in Firefox. This web-server option is useful if Chrome is not installed or Flutter does not detect it.
+Then open `http://localhost:8080`.
 
-### Android emulator
-
-An Android emulator reaches the host computer using `10.0.2.2`, not `localhost`:
+If the backend is on another machine or emulator, pass the API base URL explicitly:
 
 ```bash
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api
 ```
 
-For a physical phone, use the computer's LAN IP address instead, and make sure both devices are on the same network and the firewall permits port 3000.
+## Testing commands
 
-## Tests and code checks
-
-API tests (from `backend/`):
+Backend tests:
 
 ```bash
+cd /home/ronok/lab/CashFlow/backend
 npm test
 ```
 
-Flutter checks (from the project root):
+Flutter validation:
 
 ```bash
+cd /home/ronok/lab/CashFlow
 flutter analyze
 flutter test
 ```
 
-## Git workflow and GitHub
+## Git workflow
 
-The project contains a local Git repository and commit history. Review it with:
+Check the repository state:
 
 ```bash
-git log --oneline --decorate --graph -10
 git status
+git log --oneline --graph --all
+git remote -v
 ```
 
-To publish it, create an **empty** repository on GitHub named `CashFlow` (do not initialize it with a README), then run from the project root:
+To publish later:
 
 ```bash
 git add -A
-git commit -m "Complete CashFlow class evaluation features"
+git commit -m "feat: finalize CashFlow demo project"
 git branch -M main
 git remote add origin https://github.com/YOUR-USERNAME/CashFlow.git
 git push -u origin main
 ```
 
-Replace `YOUR-USERNAME` with your GitHub username. If a remote already exists, inspect it with `git remote -v` before adding another. Never commit API secrets, generated build folders, `node_modules`, or the local SQLite database.
+Do not add a fake remote URL. This repository currently has local history but no GitHub remote.
 
-## Legacy source note
+## Demo instructions
 
-The original downloaded app source is retained under `legacy/project_original/` for reference, but it is not part of the active Flutter build. The active, self-contained app is `lib/main.dart` plus `lib/project/app_pages/transactions_page.dart`; this avoids compiling old screens that depend on outdated, incompatible packages.
+1. Start the backend.
+2. Start the Flutter app.
+3. Show the form with amount, description, date, transaction type, and category.
+4. Add or edit a transaction.
+5. Use the filter dropdown and page controls.
+6. Show that the totals update from the API data.
+7. Explain the ERD and table relationships.
 
-## Database / ERD note
+## Known limitations
 
-The final ERD has `users`, `categories`, `transactions`, and `budgets`. The API creates these tables with foreign-key constraints. The demo API uses one seeded local demo user; login/authentication is intentionally not part of this class-demo scope. Budget storage is included to match the ERD, while budget CRUD endpoints are not required by the six listed evaluation points.
+- No real authentication or user login is implemented.
+- This is a single-user demo app for the classroom requirement.
+- The API stores the database locally and does not require cloud services.
+- The legacy project remains under `legacy/` for historical reference, not active use.

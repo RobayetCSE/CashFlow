@@ -86,6 +86,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
   String _transactionType = 'expense';
   String _filterType = 'all';
   int? _categoryId;
+  CashTransaction? _editingTransaction;
   bool _loading = false;
   bool _saving = false;
   String? _error;
@@ -107,11 +108,6 @@ class _TransactionsPageState extends State<TransactionsPage> {
     _initialise();
   }
 
-  Future<void> _initialise() async {
-    await _loadCategories();
-    await _loadTransactions(page: 1);
-  }
-
   @override
   void dispose() {
     _amountController.dispose();
@@ -122,6 +118,11 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.parse('$apiBaseUrl$path').replace(queryParameters: query);
+
+  Future<void> _initialise() async {
+    await _loadCategories();
+    await _loadTransactions(page: 1);
+  }
 
   Future<void> _loadCategories() async {
     try {
@@ -134,10 +135,14 @@ class _TransactionsPageState extends State<TransactionsPage> {
       if (!mounted) return;
       setState(() {
         _categories = items;
-        if (_formCategories.isNotEmpty) _categoryId = _formCategories.first.id;
+        if (_formCategories.isNotEmpty) {
+          _categoryId = _formCategories.first.id;
+        }
       });
     } catch (error) {
-      if (mounted) setState(() => _error = 'Cannot connect to the API. Start the backend, then tap Retry.\n$error');
+      if (mounted) {
+        setState(() => _error = 'Cannot connect to the API. Start the backend, then tap Retry.\n$error');
+      }
     }
   }
 
@@ -167,10 +172,23 @@ class _TransactionsPageState extends State<TransactionsPage> {
         _totalTransactions = (decoded['total'] as num).toInt();
       });
     } catch (error) {
-      if (mounted) setState(() => _error = 'Unable to load transactions. Check that the CashFlow API is running at $apiBaseUrl.\n$error');
+      if (mounted) {
+        setState(() => _error = 'Unable to load transactions. Check that the CashFlow API is running at $apiBaseUrl.\n$error');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _populateFormForEditing(CashTransaction transaction) {
+    setState(() {
+      _editingTransaction = transaction;
+      _transactionType = transaction.type;
+      _amountController.text = transaction.amount.toString();
+      _descriptionController.text = transaction.description;
+      _dateController.text = transaction.date;
+      _categoryId = transaction.categoryId;
+    });
   }
 
   Future<void> _saveTransaction() async {
@@ -179,26 +197,37 @@ class _TransactionsPageState extends State<TransactionsPage> {
       _showMessage('Please select a category.');
       return;
     }
+
     setState(() => _saving = true);
     try {
-      final response = await http.post(
-        _uri('/transactions'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'type': _transactionType,
-          'amount': double.parse(_amountController.text.trim()),
-          'description': _descriptionController.text.trim(),
-          'date': _dateController.text,
-          'category_id': _categoryId,
-        }),
-      ).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 201) {
+      final wasEditing = _editingTransaction != null;
+      final payload = {
+        'type': _transactionType,
+        'amount': double.parse(_amountController.text.trim()),
+        'description': _descriptionController.text.trim(),
+        'date': _dateController.text,
+        'category_id': _categoryId,
+      };
+
+      final Uri uri = _editingTransaction == null
+          ? _uri('/transactions')
+          : _uri('/transactions/${_editingTransaction!.id}');
+      final future = _editingTransaction == null
+          ? http.post(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode(payload))
+          : http.put(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode(payload));
+
+      final response = await future.timeout(const Duration(seconds: 8));
+      if ((response.statusCode != 201 && _editingTransaction == null) ||
+          (response.statusCode != 200 && _editingTransaction != null)) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
         throw Exception(decoded['error'] ?? 'Could not save transaction.');
       }
+
       _amountController.clear();
       _descriptionController.clear();
-      _showMessage('Transaction saved successfully.');
+      _dateController.text = DateTime.now().toIso8601String().substring(0, 10);
+      _editingTransaction = null;
+      _showMessage(wasEditing ? 'Transaction updated successfully.' : 'Transaction saved successfully.');
       await _loadTransactions(page: 1);
     } catch (error) {
       _showMessage('Save failed: $error');
@@ -289,13 +318,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
                   child: Form(
                     key: _formKey,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Add a transaction', style: Theme.of(context).textTheme.titleLarge),
+                      Text(
+                        _editingTransaction == null ? 'Add a transaction' : 'Edit transaction',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                       const SizedBox(height: 14),
                       LayoutBuilder(builder: (context, constraints) {
                         final wide = constraints.maxWidth > 600;
                         final fieldWidth = wide ? (constraints.maxWidth - 12) / 2 : constraints.maxWidth;
                         return Wrap(spacing: 12, runSpacing: 12, children: [
                           SizedBox(width: fieldWidth, child: TextFormField(
+                            key: const ValueKey('amount_field'),
                             controller: _amountController,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             decoration: const InputDecoration(labelText: 'Amount (৳)', prefixIcon: Icon(Icons.payments_outlined)),
@@ -306,18 +339,21 @@ class _TransactionsPageState extends State<TransactionsPage> {
                             },
                           )),
                           SizedBox(width: fieldWidth, child: TextFormField(
+                            key: const ValueKey('description_field'),
                             controller: _descriptionController,
                             decoration: const InputDecoration(labelText: 'Description', prefixIcon: Icon(Icons.notes)),
                             validator: (value) => (value ?? '').trim().isEmpty ? 'Enter a description' : null,
                           )),
                           SizedBox(width: fieldWidth, child: TextFormField(
+                            key: const ValueKey('date_field'),
                             controller: _dateController,
                             readOnly: true,
                             onTap: _pickDate,
                             decoration: const InputDecoration(labelText: 'Date', prefixIcon: Icon(Icons.calendar_month)),
                           )),
                           SizedBox(width: fieldWidth, child: DropdownButtonFormField<String>(
-                            value: _transactionType,
+                            key: const ValueKey('type_dropdown'),
+                            initialValue: _transactionType,
                             decoration: const InputDecoration(labelText: 'Transaction type', prefixIcon: Icon(Icons.swap_vert)),
                             items: const [
                               DropdownMenuItem(value: 'expense', child: Text('Expense')),
@@ -332,11 +368,13 @@ class _TransactionsPageState extends State<TransactionsPage> {
                             },
                           )),
                           SizedBox(width: fieldWidth, child: DropdownButtonFormField<int>(
-                            value: _formCategories.any((item) => item.id == _categoryId) ? _categoryId : null,
+                            key: const ValueKey('category_dropdown'),
+                            initialValue: _formCategories.any((item) => item.id == _categoryId) ? _categoryId : null,
                             decoration: const InputDecoration(labelText: 'Category', prefixIcon: Icon(Icons.category_outlined)),
                             hint: const Text('Choose category'),
                             items: _formCategories.map((category) => DropdownMenuItem<int>(
-                              value: category.id, child: Text(category.name),
+                              value: category.id,
+                              child: Text(category.name),
                             )).toList(),
                             onChanged: (value) => setState(() => _categoryId = value),
                             validator: (value) => value == null ? 'Choose a category' : null,
@@ -344,15 +382,34 @@ class _TransactionsPageState extends State<TransactionsPage> {
                         ]);
                       }),
                       const SizedBox(height: 14),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: FilledButton.icon(
-                          onPressed: _saving || _categories.isEmpty ? null : _saveTransaction,
-                          icon: _saving
-                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Icon(Icons.add),
-                          label: Text(_saving ? 'Saving…' : 'Add transaction'),
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (_editingTransaction != null)
+                            TextButton.icon(
+                              onPressed: () {
+                                setState(() {
+                                  _editingTransaction = null;
+                                  _amountController.clear();
+                                  _descriptionController.clear();
+                                  _dateController.text = DateTime.now().toIso8601String().substring(0, 10);
+                                  _categoryId = _formCategories.isEmpty ? null : _formCategories.first.id;
+                                });
+                              },
+                              icon: const Icon(Icons.close),
+                              label: const Text('Cancel edit'),
+                            ),
+                          const SizedBox(width: 8),
+                          FilledButton.icon(
+                            onPressed: _saving || _categories.isEmpty ? null : _saveTransaction,
+                            icon: _saving
+                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                : Icon(_editingTransaction == null ? Icons.add : Icons.save),
+                            label: Text(_saving
+                                ? 'Saving…'
+                                : _editingTransaction == null ? 'Add transaction' : 'Update transaction'),
+                          ),
+                        ],
                       ),
                     ]),
                   ),
@@ -364,7 +421,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 SizedBox(
                   width: 155,
                   child: DropdownButtonFormField<String>(
-                    value: _filterType,
+                    key: const ValueKey('filter_dropdown'),
+                    initialValue: _filterType,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Filter by type', contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
                     items: const [
@@ -381,47 +439,55 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 ),
               ]),
               const SizedBox(height: 8),
-              if (_error != null) Card(
-                color: const Color(0xFFFFF2F0),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Row(children: [Icon(Icons.cloud_off, color: Colors.red), SizedBox(width: 8), Text('Connection problem')]),
-                    const SizedBox(height: 8),
-                    SelectableText(_error!),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(onPressed: _initialise, icon: const Icon(Icons.refresh), label: const Text('Retry')),
-                  ]),
+              if (_error != null)
+                Card(
+                  color: const Color(0xFFFFF2F0),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Row(children: [Icon(Icons.cloud_off, color: Colors.red), SizedBox(width: 8), Text('Connection problem')]),
+                      const SizedBox(height: 8),
+                      SelectableText(_error!),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(onPressed: _initialise, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+                    ]),
+                  ),
                 ),
-              ),
-              if (_loading && _transactions.isEmpty) const Padding(
-                padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()),
-              ),
-              if (!_loading && _error == null && _transactions.isEmpty) const Card(
-                elevation: 0,
-                child: Padding(padding: EdgeInsets.all(28), child: Center(child: Text('No transactions found. Add your first transaction above.'))),
-              ),
+              if (_loading && _transactions.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (!_loading && _error == null && _transactions.isEmpty)
+                const Card(
+                  elevation: 0,
+                  child: Padding(
+                    padding: EdgeInsets.all(28),
+                    child: Center(child: Text('No transactions found. Add your first transaction above.')),
+                  ),
+                ),
               ..._transactions.map(_transactionTile),
               const SizedBox(height: 8),
-              if (_error == null) Card(
-                elevation: 0,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Row(children: [
-                    Expanded(child: Text('$_totalTransactions records  •  Page $_page of $_totalPages', textAlign: TextAlign.center)),
-                    IconButton(
-                      tooltip: 'Previous page',
-                      onPressed: _loading || _page <= 1 ? null : () => _loadTransactions(page: _page - 1),
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    IconButton(
-                      tooltip: 'Next page',
-                      onPressed: _loading || _page >= _totalPages ? null : () => _loadTransactions(page: _page + 1),
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ]),
+              if (_error == null)
+                Card(
+                  elevation: 0,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(children: [
+                      Expanded(child: Text('$_totalTransactions records  •  Page $_page of $_totalPages', textAlign: TextAlign.center)),
+                      IconButton(
+                        tooltip: 'Previous page',
+                        onPressed: _loading || _page <= 1 ? null : () => _loadTransactions(page: _page - 1),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      IconButton(
+                        tooltip: 'Next page',
+                        onPressed: _loading || _page >= _totalPages ? null : () => _loadTransactions(page: _page + 1),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ]),
+                  ),
                 ),
-              ),
               const SizedBox(height: 20),
               const Text('Tip: select a transaction and use the delete icon to remove a record.', style: TextStyle(color: Colors.black54)),
             ],
@@ -465,12 +531,19 @@ class _TransactionsPageState extends State<TransactionsPage> {
           backgroundColor: color.withValues(alpha: 0.12),
           child: Icon(income ? Icons.south_west : Icons.north_east, color: color),
         ),
-        title: Text(transaction.description.isEmpty ? transaction.categoryName : transaction.description,
-            style: const TextStyle(fontWeight: FontWeight.w600)),
+        title: Text(
+          transaction.description.isEmpty ? transaction.categoryName : transaction.description,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
         subtitle: Text('${transaction.categoryName}  •  ${transaction.date}'),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           Text('${income ? '+' : '−'} ৳ ${transaction.amount.toStringAsFixed(2)}',
               style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+          IconButton(
+            tooltip: 'Edit transaction',
+            onPressed: () => _populateFormForEditing(transaction),
+            icon: const Icon(Icons.edit_outlined),
+          ),
           IconButton(
             tooltip: 'Delete transaction',
             onPressed: () => _deleteTransaction(transaction),

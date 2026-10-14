@@ -19,3 +19,19 @@ backend/*.sqlite-wal
 
 # Old Firebase config is not used by the active demo app
 ios/Runner/GoogleService-Info.plist
+
+# Secrets
+.env
+backend/.env
+android/app/google-services.json
+android/key.properties
+*.jks
+*.keystore
+
+# Secrets
+.env
+backend/.env
+android/app/google-services.json
+android/key.properties
+*.jks
+*.keystore
