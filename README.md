@@ -1,3 +1,13 @@
+## Project Requirements Checklist
+
+| Requirement | Status | Where to find it |
+|---|---|---|
+| ERD | Implemented and documented | `docs/ERD.md`, `docs/ERD.drawio` |
+| Git / workflow | GitHub repository with commit history | [Commit history](https://github.com/RobayetCSE/CashFlow/commits/main) |
+| Modern frontend framework | Flutter app is active | `lib/` |
+| RESTful API | Node.js API is active and tested | `backend/server.js`, `docs/API.md` |
+| Multiple text boxes and dropdowns | Implemented in the dashboard | `lib/project/app_pages/transactions_page.dart` |
+| Pagination | Implemented server-side and wired to the UI | `backend/server.js`, `transactions_page.dart` |
 # CashFlow — Personal Income & Expense Tracker
 
 CashFlow is a university project that uses Flutter for the frontend and a Node.js + SQLite API for the backend. The project demonstrates an ERD, real Git history, a modern frontend, working REST endpoints, multiple form controls, and server-side pagination.
