@@ -1,40 +1,49 @@
-## ER Diagram
-
-![ER Diagram](docs/ER_Diagram.png)
-
-[Download PDF version](ER%20Diagram.pdf)
-## Project Requirements Checklist
-
-| Requirement | Status | Where to find it |
-|---|---|---|
-| ERD | Implemented and documented | `docs/ERD.md`, `docs/ERD.drawio` |
-| Git / workflow | GitHub repository with commit history | [Commit history](https://github.com/RobayetCSE/CashFlow/commits/main) |
-| Modern frontend framework | Flutter app is active | `lib/` |
-| RESTful API | Node.js API is active and tested | `backend/server.js`, `docs/API.md` |
-| Multiple text boxes and dropdowns | Implemented in the dashboard | `lib/project/app_pages/transactions_page.dart` |
-| Pagination | Implemented server-side and wired to the UI | `backend/server.js`, `transactions_page.dart` |
 # CashFlow — Personal Income & Expense Tracker
 
-CashFlow is a university project that uses Flutter for the frontend and a Node.js + SQLite API for the backend. The project demonstrates an ERD, real Git history, a modern frontend, working REST endpoints, multiple form controls, and server-side pagination.
+CashFlow is a personal income and expense tracking application developed as a university project. It uses Flutter and Dart for the frontend and Node.js with SQLite for the backend.
 
-## Six grading requirements
+The application allows users to register, log in, and manage their personal income and expenses through a RESTful API secured with JWT authentication.
 
-| Requirement | Status |
-|---|---|
-| ERD | Implemented and documented |
-| Git / workflow | Real local Git repository with commit history |
-| Modern frontend framework | Flutter app is active |
-| RESTful API | Node.js API is active and tested |
-| Multiple text boxes and dropdowns | Implemented in the dashboard |
-| Pagination | Implemented server-side and wired to the UI |
+## Features
 
-## Technology stack
+- User registration and login
+- JWT-based authentication
+- User-specific categories and transactions
+- Add, view, edit, and delete transactions
+- Income and expense management
+- Category-based filtering
+- Transaction type filtering
+- Server-side pagination
+- Dashboard with financial summaries
+- SQLite database
+- Entity Relationship Diagram (ERD)
 
-- Flutter + Dart
-- Node.js + SQLite
-- HTTP communication between frontend and backend
+## Project Requirements Checklist
 
-## Project structure
+| Requirement | Implementation | Status |
+|---|---|---|
+| ERD | Database entities and relationships documented | Complete |
+| Git / GitHub | Git repository with commit history | Complete |
+| Modern frontend | Flutter and Dart | Complete |
+| RESTful API | Node.js backend | Complete |
+| Text boxes and dropdowns | Transaction forms and category selection | Complete |
+| Pagination | Server-side pagination integrated with frontend | Complete |
+
+## Technology Stack
+
+### Frontend
+- Flutter
+- Dart
+- HTTP package
+
+### Backend
+- Node.js
+- SQLite
+- REST API
+- JSON Web Token (JWT)
+- bcrypt password hashing
+
+## Project Structure
 
 ```text
 CashFlow/
@@ -42,47 +51,89 @@ CashFlow/
 │   ├── server.js
 │   ├── server.test.js
 │   ├── package.json
-│   └── cashflow.sqlite (created automatically)
+│   ├── package-lock.json
+│   └── cashflow.sqlite
+│
 ├── docs/
 │   ├── API.md
 │   ├── DEMO_CHECKLIST.md
 │   ├── ERD.md
 │   ├── ERD.mmd
+│   ├── ERD.drawio
 │   └── PROJECT_AUDIT.md
+│
 ├── lib/
 │   ├── main.dart
-│   └── project/app_pages/transactions_page.dart
+│   └── project/
+│       ├── app_pages/
+│       │   ├── auth_page.dart
+│       │   └── transactions_page.dart
+│       └── app_services/
+│           └── auth_service.dart
+│
 ├── test/
-│   └── widget_test.dart
-├── .gitignore
-├── analysis_options.yaml
-├── Cashflow_ERD.pdf
-├── pubspec.yaml
+├── android/
+├── linux/
+├── web/
+├── ios/
 ├── README.md
-└── legacy/ (reference only; not the active app)
+└── pubspec.yaml
 ```
 
-## Active app entry point
+## Database Schema
 
-- `lib/main.dart` is the active Flutter entry point.
-- `lib/project/app_pages/transactions_page.dart` contains the real dashboard.
+The application uses SQLite.
 
-## Database schema and ERD
+The main database tables are:
 
-The real schema created by `backend/server.js` is:
+### 1. Users
+Stores registered user information.
 
-- `users(user_id PK, username UNIQUE, email UNIQUE, password_hash, created_at)`
-- `categories(category_id PK, user_id FK, name, type, icon)`
-- `transactions(transaction_id PK, user_id FK, category_id FK, type, amount, description, date, time)`
-- `budgets(budget_id PK, user_id FK, category_id FK, limit_amount, month)`
+- user_id (Primary Key)
+- username (Unique)
+- email (Unique)
+- password_hash
+- created_at
 
-The ERD is documented in:
+### 2. Categories
+Stores income and expense categories belonging to users.
 
-- `docs/ERD.md`
-- `docs/ERD.mmd`
-- `Cashflow_ERD.pdf`
+- category_id (Primary Key)
+- user_id (Foreign Key)
+- name
+- type
+- icon
 
-## API endpoints
+### 3. Transactions
+Stores users' income and expense records.
+
+- transaction_id (Primary Key)
+- user_id (Foreign Key)
+- category_id (Foreign Key)
+- type
+- amount
+- description
+- date
+- time
+
+### 4. Budgets
+Stores budget information.
+
+- budget_id (Primary Key)
+- user_id (Foreign Key)
+- category_id (Foreign Key)
+- limit_amount
+- month
+
+## Entity Relationship Diagram
+
+The ERD illustrates the relationships between Users, Categories, Transactions, and Budgets.
+
+![CashFlow ER Diagram](docs/ER_Diagram.png)
+
+[View ER Diagram PDF](ER%20Diagram.pdf)
+
+## REST API Documentation
 
 Base URL:
 
@@ -90,69 +141,140 @@ Base URL:
 http://localhost:3000/api
 ```
 
+### Authentication Endpoints
+
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/health` | API health check |
-| GET | `/api/categories` | List categories |
-| GET | `/api/transactions` | Paginated list with optional `page`, `limit`, `type`, `category_id` |
+| POST | `/api/auth/register` | Register a new user |
+| POST | `/api/auth/login` | Authenticate a user |
+| GET | `/api/auth/check-username` | Check username availability |
+| GET | `/api/auth/me` | Verify authentication and retrieve user information |
+
+### Category Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/categories` | Retrieve user categories |
+
+### Transaction Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/transactions` | Retrieve paginated transactions |
 | POST | `/api/transactions` | Create a transaction |
 | PUT | `/api/transactions/:id` | Update a transaction |
 | DELETE | `/api/transactions/:id` | Delete a transaction |
 
-See `docs/API.md` for full request and response examples.
+### Transaction Filtering and Pagination
 
-## Prerequisites
+The transaction endpoint supports:
 
-- Flutter SDK installed
-- Node.js 18+ installed
-- npm available
+- `page` — Page number
+- `limit` — Number of records per page
+- `type` — Filter by income or expense
+- `category_id` — Filter by category
 
-## Backend setup and launch
+Example:
+
+```text
+GET /api/transactions?page=1&limit=10
+```
+
+Protected endpoints require a JWT access token in the Authorization header:
+
+```text
+Authorization: Bearer YOUR_TOKEN
+```
+
+See `docs/API.md` for additional API documentation.
+
+## Installation and Setup
+
+### Prerequisites
+
+- Flutter SDK
+- Dart SDK
+- Node.js 18 or later
+- npm
+- Git
+
+### 1. Clone the Repository
 
 ```bash
-cd /home/ronok/lab/CashFlow/backend
+git clone https://github.com/RobayetCSE/CashFlow.git
+cd CashFlow
+```
+
+### 2. Start the Backend
+
+Open a terminal:
+
+```bash
+cd backend
 npm install
 npm start
 ```
 
-The API starts on `http://localhost:3000` and creates its SQLite file automatically if it does not exist.
+The backend server starts at:
 
-## Flutter setup and launch
-
-```bash
-cd /home/ronok/lab/CashFlow
-flutter pub get
-flutter run -d web-server --web-port 8080
+```text
+http://localhost:3000
 ```
 
-Then open `http://localhost:8080`.
+The SQLite database is initialized by the backend.
 
-If the backend is on another machine or emulator, pass the API base URL explicitly:
+### 3. Start the Flutter Application
+
+Open another terminal:
 
 ```bash
+cd CashFlow
+flutter pub get
+flutter run -d linux
+```
+
+For the Linux desktop application, the backend API base URL defaults to:
+
+```text
+http://localhost:3000/api
+```
+
+For Android Emulator, use:
+
+```text
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api
 ```
 
-## Testing commands
+## Testing and Validation
 
-Backend tests:
+### Backend Tests
 
 ```bash
-cd /home/ronok/lab/CashFlow/backend
+cd backend
 npm test
 ```
 
-Flutter validation:
+### Flutter Analysis
 
 ```bash
-cd /home/ronok/lab/CashFlow
 flutter analyze
+```
+
+### Flutter Tests
+
+```bash
 flutter test
 ```
 
-## Git workflow
+## Git and GitHub Workflow
 
-Check the repository state:
+The project uses Git for version control and GitHub for remote repository hosting.
+
+Repository:
+
+https://github.com/RobayetCSE/CashFlow
+
+Useful Git commands:
 
 ```bash
 git status
@@ -160,31 +282,41 @@ git log --oneline --graph --all
 git remote -v
 ```
 
-To publish later:
+To publish future changes:
 
 ```bash
-git add -A
-git commit -m "feat: finalize CashFlow demo project"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/CashFlow.git
-git push -u origin main
+git add .
+git commit -m "Describe your changes"
+git push origin main
 ```
 
-Do not add a fake remote URL. This repository currently has local history but no GitHub remote.
+## Demo Instructions
 
-## Demo instructions
+1. Start the Node.js backend.
+2. Launch the Flutter application.
+3. Register a new account.
+4. Log in using the registered account.
+5. Add an income transaction.
+6. Add an expense transaction.
+7. Edit an existing transaction.
+8. Delete a transaction.
+9. Demonstrate transaction filtering.
+10. Demonstrate pagination.
+11. Explain the database schema and ERD.
 
-1. Start the backend.
-2. Start the Flutter app.
-3. Show the form with amount, description, date, transaction type, and category.
-4. Add or edit a transaction.
-5. Use the filter dropdown and page controls.
-6. Show that the totals update from the API data.
-7. Explain the ERD and table relationships.
+## Known Project Scope
 
-## Known limitations
+- The application uses a local SQLite database.
+- Authentication uses JWT tokens.
+- The backend and frontend communicate through HTTP requests.
+- The legacy project is retained for reference and is not the active application.
 
-- No real authentication or user login is implemented.
-- This is a single-user demo app for the classroom requirement.
-- The API stores the database locally and does not require cloud services.
-- The legacy project remains under `legacy/` for historical reference, not active use.
+## Developer
+
+**Robayet Hossen Ranak**
+
+GitHub: https://github.com/RobayetCSE
+
+---
+
+**CashFlow — Track Your Money, Manage Your Future.**
