@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'project/app_pages/transactions_page.dart';
+import 'project/app_pages/auth_page.dart';
 
 void main() {
   runApp(const CashFlowApp());
@@ -11,6 +11,7 @@ class CashFlowApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const seed = Color(0xFF176B5B);
+
     return MaterialApp(
       title: 'CashFlow',
       debugShowCheckedModeBanner: false,
@@ -26,14 +27,16 @@ class CashFlowApp extends StatelessWidget {
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: Color(0xFFDDE5E3)),
           ),
         ),
       ),
-      home: const TransactionsPage(),
+      home: const AuthPage(),
     );
   }
 }

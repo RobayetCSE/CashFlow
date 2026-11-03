@@ -1,3 +1,8 @@
+## ER Diagram
+
+![ER Diagram](docs/ER_Diagram.png)
+
+[Download PDF version](ER%20Diagram.pdf)
 ## Project Requirements Checklist
 
 | Requirement | Status | Where to find it |

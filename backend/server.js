@@ -1,6 +1,9 @@
+require('dotenv').config();
 const http = require('node:http');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 
 const PORT = Number(process.env.PORT || 3000);
 const DB_PATH = process.env.CASHFLOW_DB || path.join(__dirname, 'cashflow.sqlite');
@@ -13,7 +16,7 @@ function json(res, status, payload) {
     'Content-Length': Buffer.byteLength(body),
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   });
   res.end(body);
 }
@@ -101,22 +104,211 @@ function createApiServer(dbPath = DB_PATH) {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       });
       return res.end();
     }
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = url.pathname;
     try {
+    // Register API
+    // Login API
+    if (req.method === 'POST' && pathname === '/api/auth/login') {
+      const body = await readBody(req);
+
+      const email = typeof body.email === 'string'
+        ? body.email.trim().toLowerCase()
+        : '';
+
+      const password = typeof body.password === 'string'
+        ? body.password
+        : '';
+
+      if (!email || !password) {
+        return json(res, 400, { error: 'Email and password are required' });
+      }
+
+      const user = db.prepare(
+        'SELECT user_id, username, email, password_hash FROM users WHERE email = ?'
+      ).get(email);
+
+      if (!user) {
+        return json(res, 401, { error: 'Invalid email or password' });
+      }
+
+      const passwordMatches = await bcrypt.compare(
+        password,
+        user.password_hash
+      );
+
+      if (!passwordMatches) {
+        return json(res, 401, { error: 'Invalid email or password' });
+      }
+
+      const token = jwt.sign(
+        {
+          userId: user.user_id,
+          username: user.username
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRES_IN || '1d' }
+      );
+
+      return json(res, 200, {
+        message: 'Login successful',
+        token,
+        user: {
+          user_id: user.user_id,
+          username: user.username,
+          email: user.email
+        }
+      });
+    }
+    if (req.method === 'GET' && pathname === '/api/auth/check-username') {
+      const username = typeof url.searchParams.get('username') === 'string'
+        ? url.searchParams.get('username').trim()
+        : '';
+
+      if (username.length < 3) {
+        return json(res, 400, { available: false, error: 'Username must be at least 3 characters' });
+      }
+
+      const existingUser = db.prepare(
+        'SELECT user_id FROM users WHERE username = ?'
+      ).get(username);
+
+      return json(res, 200, {
+        available: !existingUser,
+        message: existingUser ? 'Username already taken' : 'Username available'
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/register') {
+      const body = await readBody(req);
+
+      const username = typeof body.username === 'string' ? body.username.trim() : '';
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+
+      if (username.length < 3) {
+        return json(res, 400, { error: 'Username must be at least 3 characters' });
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return json(res, 400, { error: 'Please enter a valid email' });
+      }
+
+      if (password.length < 6) {
+        return json(res, 400, { error: 'Password must be at least 6 characters' });
+      }
+
+      const existingUser = db.prepare(
+        'SELECT user_id FROM users WHERE username = ? OR email = ?'
+      ).get(username, email);
+
+      if (existingUser) {
+        return json(res, 409, { error: 'Username or email already exists' });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 12);
+
+      const result = db.prepare(
+        'INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)'
+      ).run(username, email, passwordHash);
+
+      const newUserId = Number(result.lastInsertRowid);
+
+      const defaultCategories = [
+        ['Salary', 'income', 'payments'],
+        ['Freelance', 'income', 'work'],
+        ['Food', 'expense', 'restaurant'],
+        ['Transport', 'expense', 'directions_bus'],
+        ['Bills', 'expense', 'receipt'],
+        ['Shopping', 'expense', 'shopping_bag'],
+        ['Health', 'expense', 'medical_services'],
+        ['Education', 'expense', 'school']
+      ];
+
+      const insertDefaultCategory = db.prepare(
+        'INSERT INTO categories (user_id, name, type, icon) VALUES (?, ?, ?, ?)'
+      );
+
+      for (const category of defaultCategories) {
+        insertDefaultCategory.run(newUserId, ...category);
+      }
+
+      return json(res, 201, {
+        message: 'Registration successful',
+        user: {
+          user_id: newUserId,
+          username,
+          email
+        }
+      });
+    }
+      // Verify JWT Token
+      if (req.method === 'GET' && pathname === '/api/auth/me') {
+        const authHeader = req.headers.authorization || '';
+
+        if (!authHeader.startsWith('Bearer ')) {
+          return json(res, 401, { error: 'Authentication token required' });
+        }
+
+        try {
+          const decoded = jwt.verify(
+            authHeader.slice(7),
+            process.env.JWT_SECRET
+          );
+
+          const user = db.prepare(
+            'SELECT user_id, username, email FROM users WHERE user_id = ?'
+          ).get(decoded.userId);
+
+          if (!user) {
+            return json(res, 401, { error: 'User not found' });
+          }
+
+          return json(res, 200, { authenticated: true, user });
+        } catch (error) {
+          return json(res, 401, { error: 'Invalid or expired token' });
+        }
+      }
+
       if (req.method === 'GET' && pathname === '/api/health') {
         return json(res, 200, { status: 'ok', service: 'CashFlow API' });
       }
+      // Authenticate users accessing categories and transactions
+      let requestUserId = userId;
+
+      if (pathname.startsWith('/api/categories') || pathname.startsWith('/api/transactions')) {
+        const authHeader = req.headers.authorization || '';
+
+        if (!authHeader.startsWith('Bearer ')) {
+          return json(res, 401, { error: 'Authentication required' });
+        }
+
+        try {
+          const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET);
+          const authenticatedUser = db.prepare(
+            'SELECT user_id FROM users WHERE user_id = ?'
+          ).get(decoded.userId);
+
+          if (!authenticatedUser) {
+            return json(res, 401, { error: 'User not found' });
+          }
+
+          requestUserId = Number(authenticatedUser.user_id);
+        } catch (error) {
+          return json(res, 401, { error: 'Invalid or expired token' });
+        }
+      }
+
       if (req.method === 'GET' && pathname === '/api/categories') {
         const type = url.searchParams.get('type');
         if (type && !VALID_TYPES.includes(type)) return json(res, 400, { error: 'type must be income or expense' });
         const rows = type
-          ? db.prepare('SELECT category_id, name AS category_name, type, icon FROM categories WHERE user_id=? AND type=? ORDER BY name').all(userId, type)
-          : db.prepare('SELECT category_id, name AS category_name, type, icon FROM categories WHERE user_id=? ORDER BY name').all(userId);
+          ? db.prepare('SELECT category_id, name AS category_name, type, icon FROM categories WHERE user_id=? AND type=? ORDER BY name').all(requestUserId, type)
+          : db.prepare('SELECT category_id, name AS category_name, type, icon FROM categories WHERE user_id=? ORDER BY name').all(requestUserId);
         return json(res, 200, { data: rows });
       }
       if (req.method === 'GET' && pathname === '/api/transactions') {
@@ -133,7 +325,7 @@ function createApiServer(dbPath = DB_PATH) {
         if (categoryId !== null && categoryId !== '' && !/^\d+$/.test(categoryId)) return json(res, 400, { error: 'category_id must be a positive integer' });
 
         const where = ['t.user_id=?'];
-        const args = [userId];
+        const args = [requestUserId];
         if (type) {
           where.push('t.type=?');
           args.push(type);
@@ -153,16 +345,16 @@ function createApiServer(dbPath = DB_PATH) {
       }
       if (req.method === 'POST' && pathname === '/api/transactions') {
         const body = await readBody(req);
-        const normalized = normalizeTransactionPayload(body, db, userId);
+        const normalized = normalizeTransactionPayload(body, db, requestUserId);
         if (normalized.error) return json(res, 400, { error: normalized.error });
         const result = db.prepare('INSERT INTO transactions(user_id,category_id,type,amount,description,date,time) VALUES(?,?,?,?,?,?,?)')
-          .run(userId, Number(normalized.category_id), normalized.type, normalized.amount, normalized.description, normalized.date, normalized.time);
+          .run(requestUserId, Number(normalized.category_id), normalized.type, normalized.amount, normalized.description, normalized.date, normalized.time);
         return json(res, 201, { data: getTransaction(db, Number(result.lastInsertRowid)) });
       }
       const match = pathname.match(/^\/api\/transactions\/(\d+)$/);
       if (match && req.method === 'PUT') {
         const id = Number(match[1]);
-        const current = db.prepare('SELECT * FROM transactions WHERE transaction_id=? AND user_id=?').get(id, userId);
+        const current = db.prepare('SELECT * FROM transactions WHERE transaction_id=? AND user_id=?').get(id, requestUserId);
         if (!current) return json(res, 404, { error: 'transaction not found' });
         const body = await readBody(req);
         const merged = {
@@ -175,15 +367,15 @@ function createApiServer(dbPath = DB_PATH) {
           time: body.time ?? current.time,
           category_id: body.category_id ?? current.category_id,
         };
-        const normalized = normalizeTransactionPayload(merged, db, userId);
+        const normalized = normalizeTransactionPayload(merged, db, requestUserId);
         if (normalized.error) return json(res, 400, { error: normalized.error });
         db.prepare('UPDATE transactions SET category_id=?,type=?,amount=?,description=?,date=?,time=? WHERE transaction_id=? AND user_id=?')
-          .run(Number(normalized.category_id), normalized.type, normalized.amount, normalized.description, normalized.date, normalized.time, id, userId);
+          .run(Number(normalized.category_id), normalized.type, normalized.amount, normalized.description, normalized.date, normalized.time, id, requestUserId);
         return json(res, 200, { data: getTransaction(db, id) });
       }
       if (match && req.method === 'DELETE') {
         const id = Number(match[1]);
-        const result = db.prepare('DELETE FROM transactions WHERE transaction_id=? AND user_id=?').run(id, userId);
+        const result = db.prepare('DELETE FROM transactions WHERE transaction_id=? AND user_id=?').run(id, requestUserId);
         if (!result.changes) return json(res, 404, { error: 'transaction not found' });
         return json(res, 200, { message: 'Transaction deleted', transaction_id: id });
       }
@@ -206,7 +398,7 @@ function getTransaction(db, id) {
     FROM transactions t JOIN categories c ON c.category_id=t.category_id WHERE t.transaction_id=?`).get(id);
 }
 
-function normalizeTransactionPayload(body, db, userId) {
+function normalizeTransactionPayload(body, db, requestUserId) {
   if (!body || typeof body !== 'object') return { error: 'request body is required' };
 
   const rawType = typeof body.type === 'string' ? body.type.trim().toLowerCase() : body.type;
@@ -224,7 +416,7 @@ function normalizeTransactionPayload(body, db, userId) {
   const categoryId = Number(body.category_id);
   if (!Number.isInteger(categoryId) || categoryId <= 0) return { error: 'category_id is required' };
 
-  const category = db.prepare('SELECT category_id,type FROM categories WHERE category_id=? AND user_id=?').get(categoryId, userId);
+  const category = db.prepare('SELECT category_id,type FROM categories WHERE category_id=? AND user_id=?').get(categoryId, requestUserId);
   if (!category) return { error: 'category does not exist' };
   if (category.type !== rawType) return { error: 'category type must match transaction type' };
 

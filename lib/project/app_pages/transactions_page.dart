@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import '../app_services/auth_service.dart';
 
 // Override at launch when the API is not on localhost:
 // flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api
@@ -126,7 +127,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
   Future<void> _loadCategories() async {
     try {
-      final response = await http.get(_uri('/categories')).timeout(const Duration(seconds: 8));
+      final response = await http.get(
+        _uri('/categories'),
+        headers: await AuthService.authHeaders(),
+      ).timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) throw Exception('Could not load categories (${response.statusCode}).');
       final decoded = jsonDecode(response.body) as Map<String, dynamic>;
       final items = (decoded['data'] as List<dynamic>)
@@ -155,7 +159,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
     try {
       final query = <String, String>{'page': '$page', 'limit': '$pageSize'};
       if (_filterType != 'all') query['type'] = _filterType;
-      final response = await http.get(_uri('/transactions', query)).timeout(const Duration(seconds: 8));
+      final response = await http.get(
+        _uri('/transactions', query),
+        headers: await AuthService.authHeaders(),
+      ).timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) {
         final message = (jsonDecode(response.body) as Map<String, dynamic>)['error'];
         throw Exception(message ?? 'Request failed (${response.statusCode}).');
@@ -212,9 +219,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
       final Uri uri = _editingTransaction == null
           ? _uri('/transactions')
           : _uri('/transactions/${_editingTransaction!.id}');
+      final headers = await AuthService.authHeaders();
       final future = _editingTransaction == null
-          ? http.post(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode(payload))
-          : http.put(uri, headers: {'Content-Type': 'application/json'}, body: jsonEncode(payload));
+          ? http.post(uri, headers: headers, body: jsonEncode(payload))
+          : http.put(uri, headers: headers, body: jsonEncode(payload));
 
       final response = await future.timeout(const Duration(seconds: 8));
       if ((response.statusCode != 201 && _editingTransaction == null) ||
@@ -250,7 +258,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
     );
     if (confirmed != true) return;
     try {
-      final response = await http.delete(_uri('/transactions/${transaction.id}')).timeout(const Duration(seconds: 8));
+      final response = await http.delete(
+        _uri('/transactions/${transaction.id}'),
+        headers: await AuthService.authHeaders(),
+      ).timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) throw Exception('Delete failed (${response.statusCode}).');
       final targetPage = _page > 1 && _transactions.length == 1 ? _page - 1 : _page;
       await _loadTransactions(page: targetPage);
