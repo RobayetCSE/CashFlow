@@ -1,0 +1,2 @@
+/* Compiled from rating.scss for demo use without a Sass runtime */
+.rating-card{background:white;border:1px solid #dbe5e0;border-radius:1rem;box-shadow:0 8px 25px rgba(15,23,42,.08);padding:1.5rem}.rating-card .rating-label{color:#334155;font-weight:600}.rating-card .star{color:#94a3b8;cursor:pointer;font-size:2rem;transition:transform .2s ease,color .2s ease}.rating-card .star:hover{transform:scale(1.25)}.rating-card .star.selected{color:#eab308}.rating-card .confirmation{color:#16a34a}body{background:#f1f5f9}

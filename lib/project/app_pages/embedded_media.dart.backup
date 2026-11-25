@@ -1,0 +1,145 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
+import 'package:http/http.dart' as http;
+
+/// In-app OpenStreetMap tiles. Tap Search for a manually-entered place;
+/// search runs on button press only (not on every keystroke).
+class EmbeddedMap extends StatefulWidget {
+  const EmbeddedMap({super.key});
+
+  @override
+  State<EmbeddedMap> createState() => _EmbeddedMapState();
+}
+
+class _EmbeddedMapState extends State<EmbeddedMap> {
+  final query = TextEditingController();
+  final controller = MapController();
+  LatLng center = const LatLng(22.3569, 91.7832);
+  bool searching = false;
+  String? error;
+
+  @override
+  void dispose() {
+    query.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> search() async {
+    final q = query.text.trim();
+    if (q.isEmpty) return;
+    setState(() { searching = true; error = null; });
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search',
+          {'q': q, 'format': 'json', 'limit': '1'});
+      final response = await http.get(uri, headers: {
+        'User-Agent': 'CashFlow-Student-Demo/1.0 (educational map search)',
+        'Accept': 'application/json',
+      }).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) throw Exception('Search HTTP ${response.statusCode}');
+      final results = jsonDecode(response.body) as List<dynamic>;
+      if (results.isEmpty) throw Exception('No matching location');
+      final point = LatLng(double.parse(results.first['lat'].toString()),
+          double.parse(results.first['lon'].toString()));
+      if (!mounted) return;
+      setState(() => center = point);
+      controller.move(point, 13);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => searching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text('Embedded map (OpenStreetMap)',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      Row(children: [
+        Expanded(child: TextField(controller: query,
+            decoration: const InputDecoration(hintText: 'Find a city or address'))),
+        IconButton(onPressed: searching ? null : search,
+            icon: const Icon(Icons.search), tooltip: 'Find location'),
+      ]),
+      if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
+      SizedBox(height: 245, child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: FlutterMap(mapController: controller,
+          options: MapOptions(initialCenter: center, initialZoom: 11),
+          children: [
+            TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.cashflow.student'),
+            MarkerLayer(markers: [Marker(point: center, width: 45, height: 45,
+                child: const Icon(Icons.location_pin, color: Colors.red, size: 40))]),
+            const RichAttributionWidget(attributions: [
+              TextSourceAttribution('OpenStreetMap contributors'),
+            ]),
+          ]),
+      )),
+    ],
+  );
+}
+
+/// Embedded playback for direct media URLs (MP4/WebM/HLS).
+/// YouTube page URLs require a licensed web embed and are intentionally
+/// handled by the external-browser fallback on the transaction screen.
+class EmbeddedVideo extends StatefulWidget {
+  const EmbeddedVideo({super.key});
+  @override
+  State<EmbeddedVideo> createState() => _EmbeddedVideoState();
+}
+
+class _EmbeddedVideoState extends State<EmbeddedVideo> {
+  final link = TextEditingController();
+  late final Player player = Player();
+  late final VideoController video = VideoController(player);
+  String? error;
+
+  @override
+  void dispose() {
+    link.dispose();
+    player.dispose();
+    super.dispose();
+  }
+
+  Future<void> play() async {
+    final uri = Uri.tryParse(link.text.trim());
+    if (uri == null || !['https', 'http'].contains(uri.scheme) || uri.host.isEmpty) {
+      setState(() => error = 'Enter a direct video URL (MP4/WebM/HLS)');
+      return;
+    }
+    if (uri.host.contains('youtube.com') || uri.host.contains('youtu.be')) {
+      setState(() => error = 'YouTube links use the Play in browser option below. Embedded playback supports direct video URLs.');
+      return;
+    }
+    try {
+      setState(() => error = null);
+      await player.open(Media(uri.toString()));
+    } catch (e) {
+      if (mounted) setState(() => error = 'Unable to play video: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const Text('Embedded video player',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      TextField(controller: link, decoration: const InputDecoration(
+          hintText: 'https://example.com/video.mp4')),
+      FilledButton.icon(onPressed: play, icon: const Icon(Icons.play_arrow),
+          label: const Text('Play inside app')),
+      if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
+      AspectRatio(aspectRatio: 16 / 9, child: Video(controller: video,
+          controls: AdaptiveVideoControls)),
+    ],
+  );
+}

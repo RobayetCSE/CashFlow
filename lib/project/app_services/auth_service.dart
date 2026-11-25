@@ -50,6 +50,46 @@ class AuthService {
     return data;
   }
 
+  static Future<Map<String, dynamic>> sendEmailOtp(
+    String email,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$apiBaseUrl/auth/send-otp'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'email': email.trim()}),
+    );
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode != 200) {
+      throw Exception(data['error'] ?? 'Could not send verification code');
+    }
+
+    return data;
+  }
+
+  static Future<Map<String, dynamic>> verifyEmailOtp(
+    String email,
+    String otp,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$apiBaseUrl/auth/verify-otp'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email.trim(),
+        'otp': otp.trim(),
+      }),
+    );
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode != 200 || data['verified'] != true) {
+      throw Exception(data['error'] ?? 'Email verification failed');
+    }
+
+    return data;
+  }
+
   static Future<Map<String, dynamic>> register(
     String username,
     String email,

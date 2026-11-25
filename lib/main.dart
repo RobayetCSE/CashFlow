@@ -1,7 +1,9 @@
+import 'package:media_kit/media_kit.dart';
 import 'package:flutter/material.dart';
 import 'project/app_pages/auth_page.dart';
 
 void main() {
+  MediaKit.ensureInitialized();
   runApp(const CashFlowApp());
 }
 

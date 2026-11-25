@@ -1,0 +1,75 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:webview_core/webview_core.dart';
+
+/// Displays the REAL compiled Tailwind CSS + Sass document inside CashFlow.
+/// The HTML asset is self-contained, so no local server or browser is required.
+class StyleLabPage extends StatefulWidget {
+  const StyleLabPage({super.key});
+
+  @override
+  State<StyleLabPage> createState() => _StyleLabPageState();
+}
+
+class _StyleLabPageState extends State<StyleLabPage> {
+  WebViewController? _controller;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    try {
+      final html =
+          await rootBundle.loadString('assets/style_lab/compiled_demo.html');
+      if (!mounted) return;
+      final controller = WebViewController();
+      _controller = controller;
+      await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.setBackgroundColor(const Color(0xFFF4F6FF));
+      await controller.loadHtmlString(html);
+      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = '$e';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    final controller = _controller;
+    if (controller != null) unawaited(controller.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tailwind + Sass Style Lab')),
+      body: _error != null
+          ? Center(
+              child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: SelectableText('Unable to open HTML Style Lab:\n$_error'),
+            ))
+          : _controller == null
+              ? const Center(child: CircularProgressIndicator())
+              : Stack(children: [
+                  Positioned.fill(
+                      child: WebViewWidget(controller: _controller!)),
+                  if (_loading)
+                    const Center(child: CircularProgressIndicator()),
+                ]),
+    );
+  }
+}

@@ -1,0 +1,85 @@
+// Sass showcase: reusable tokens, mixin, nested rules and a Sass loop.
+$purple: #675bfa;
+$gold: #f5aa23;
+$ink: #14223c;
+$line: #e8edf5;
+
+@mixin glossy-panel($radius: 22px) {
+  border: 1px solid rgba(226, 232, 240, .88);
+  border-radius: $radius;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 18px 45px rgba(27, 43, 89, .065);
+}
+
+body { background: #f4f6fc; color: $ink; }
+.panel { @include glossy-panel(); }
+
+.hero-panel {
+  @include glossy-panel(26px);
+  background: linear-gradient(122deg, #332e80, $purple 70%, #8c7cfb);
+  color: white;
+  position: relative;
+  overflow: hidden;
+  &::before {
+    content: '';
+    position: absolute;
+    width: 350px; height: 350px;
+    right: -100px; top: -190px;
+    border-radius: 50%;
+    border: 70px solid rgba(255,255,255,.09);
+  }
+  .hero-chip {
+    border: 1px solid rgba(255,255,255,.22);
+    background: rgba(255,255,255,.11);
+    border-radius: 999px;
+    padding: 6px 12px;
+  }
+}
+
+.rating-star {
+  color: #cbd5e1;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: clamp(2.1rem, 5vw, 3.6rem);
+  line-height: 1;
+  transition: color .18s ease, transform .18s ease;
+  &.active { color: $gold; text-shadow: 0 7px 17px rgba(245, 170, 35, .20); }
+  &:hover, &:focus-visible { transform: translateY(-3px) scale(1.12); outline: none; }
+  &.pop { animation: star-bounce .65s cubic-bezier(.18,.9,.24,1.35); }
+}
+@keyframes star-bounce {
+  0% { transform: scale(.7) rotate(-9deg); }
+  40% { transform: scale(1.5) rotate(9deg); }
+  70% { transform: scale(.93) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+.feature-card {
+  @include glossy-panel(18px);
+  transition: transform .2s ease, box-shadow .2s ease;
+  &:hover { transform: translateY(-5px); box-shadow: 0 20px 45px rgba(27,43,89,.12); }
+  .feature-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; }
+}
+
+.action-button {
+  border-radius: 12px;
+  font-weight: 700;
+  background: $purple;
+  color: white;
+  padding: 12px 22px;
+  transition: transform .2s ease, box-shadow .2s ease;
+  &:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(103,91,250,.25); }
+  &:active { transform: scale(.96); }
+}
+
+@for $i from 1 through 3 {
+  .delay-#{$i} { animation-delay: #{$i * 90}ms; }
+}
+
+.notice { transition: opacity .2s ease, transform .2s ease; }
+.notice.show { opacity: 1; transform: translateY(0); }
+.notice.hide { opacity: 0; transform: translateY(8px); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

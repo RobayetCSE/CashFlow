@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+process.env.CASHFLOW_TEST_MODE = '1';
 const { createApiServer } = require('./server');
 
 let server;
@@ -26,6 +27,8 @@ test.before(async () => {
   server.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
+
+  server.markEmailVerifiedForTest('testuser@example.com');
 
   const registration = await fetch(`${base}/api/auth/register`, {
     method: 'POST',
@@ -226,4 +229,65 @@ test('invalid category and invalid IDs return clear errors', async () => {
     headers: authHeaders(),
   });
   assert.equal(badId.status, 404);
+});
+
+
+test('transaction comments, reactions and rating are saved and scoped', async () => {
+  const id = server.database.prepare('SELECT transaction_id FROM transactions WHERE user_id=? LIMIT 1').get(userId).transaction_id;
+  const path = `${base}/api/transactions/${id}`;
+  const post = await fetch(`${path}/comments`, {
+    method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
+    body: JSON.stringify({message:'Great receipt'})
+  });
+  assert.equal(post.status,201);
+  const comments = await (await fetch(`${path}/comments`,{headers:authHeaders()})).json();
+  assert.ok(comments.data.some(c=>c.message==='Great receipt'));
+  const like = await fetch(`${path}/reactions`,{
+    method:'PUT',headers:authHeaders({'Content-Type':'application/json'}),
+    body:JSON.stringify({reaction:1})
+  });
+  assert.equal(like.status,200);
+  assert.equal((await like.json()).data.likes,1);
+  const rate = await fetch(`${path}/rating`,{
+    method:'PUT',headers:authHeaders({'Content-Type':'application/json'}),
+    body:JSON.stringify({stars:4})
+  });
+  assert.equal(rate.status,200);
+  assert.equal((await rate.json()).data.averageRating,4);
+  const bad = await fetch(`${path}/rating`,{
+    method:'PUT',headers:authHeaders({'Content-Type':'application/json'}),
+    body:JSON.stringify({stars:6})
+  });
+  assert.equal(bad.status,400);
+  const unauthorized = await fetch(`${path}/comments`);
+  assert.equal(unauthorized.status,401);
+});
+
+test('GraphQL queries and mutations require auth and only access owned transactions', async () => {
+  const id = server.database.prepare('SELECT transaction_id FROM transactions WHERE user_id=? LIMIT 1').get(userId).transaction_id;
+  const url = `${base}/api/graphql`;
+  const query = '{ transactions(limit: 2) { transaction_id description amount } }';
+  const unauth = await fetch(url, {method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({query})});
+  assert.equal(unauth.status, 401);
+  const ok = await fetch(url, {method: 'POST', headers: authHeaders({'Content-Type':'application/json'}), body: JSON.stringify({query})});
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).data.transactions.length, 2);
+  const mutation = await fetch(url, {method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
+    body:JSON.stringify({query:'mutation($id:Int!){ addComment(transactionId:$id,message:"GraphQL works") { message username } }',variables:{id}})});
+  assert.equal(mutation.status, 200);
+  assert.equal((await mutation.json()).data.addComment.message, 'GraphQL works');
+  const wrong = await fetch(url,{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),
+    body:JSON.stringify({query:'{ comments(transactionId:999999) { message } }'})});
+  assert.equal(wrong.status, 400);
+});
+
+test('missing Cloudinary credentials return a helpful error for uploads', async () => {
+  if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) return;
+  const id = server.database.prepare('SELECT transaction_id FROM transactions WHERE user_id=? LIMIT 1').get(userId).transaction_id;
+  const response = await fetch(`${base}/api/transactions/${id}/attachments`,{
+    method:'POST',headers:authHeaders({'Content-Type':'multipart/form-data; boundary=----cashflowtest'}),
+    body:'------cashflowtest--\r\n'
+  });
+  assert.equal(response.status,503);
+  assert.match((await response.json()).error,/Cloudinary not configured/);
 });

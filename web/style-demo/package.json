@@ -1,0 +1,16 @@
+{
+  "name": "cashflow-tailwind-sass-demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "CashFlow Tailwind CSS + Sass interactive rating demonstration",
+  "scripts": {
+    "build:tailwind": "tailwindcss -i ./src/tailwind.css -o ./dist/tailwind.css --minify",
+    "build:sass": "sass --no-source-map --style=compressed ./src/styles.scss ./dist/styles.css",
+    "build": "npm run build:tailwind && npm run build:sass",
+    "dev": "npm run build && python3 -m http.server 8080"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17",
+    "sass": "^1.80.0"
+  }
+}
