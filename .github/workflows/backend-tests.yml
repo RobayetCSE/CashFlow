@@ -21,3 +21,28 @@ jobs:
           JWT_SECRET: github-actions-testing-only-not-for-production
           CASHFLOW_TEST_MODE: '1'
         run: npm test
+
+  backend-container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cashflow-api:ci backend
+      - name: Check API health
+        run: |
+          cid=$(docker run -d -p 127.0.0.1:3001:3000 cashflow-api:ci)
+          trap 'docker rm -f -v "$cid" >/dev/null' EXIT
+          if ! curl -fsS --retry 10 --retry-all-errors --retry-delay 1 \
+              --max-time 3 http://127.0.0.1:3001/api/health; then
+            docker logs "$cid"
+            exit 1
+          fi
+
+  flutter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test
