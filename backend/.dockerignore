@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!server.js
+!feature_routes.js
+!phone_verification.js
