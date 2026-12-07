@@ -3,7 +3,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && install -d -o node -g node /data
-COPY server.js feature_routes.js ./
+COPY server.js feature_routes.js phone_verification.js ./
 
 ENV NODE_ENV=production CASHFLOW_DB=/data/cashflow.sqlite PORT=3000
 USER node
