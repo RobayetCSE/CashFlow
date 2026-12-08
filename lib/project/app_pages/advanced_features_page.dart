@@ -140,7 +140,7 @@ class _AdvancedFeaturesPageState extends State<AdvancedFeaturesPage> {
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('3. Generative AI Budget Assistant', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-            const Text('Requires OPENAI_API_KEY on the backend. Only aggregate totals are sent.'),
+            const Text('Requires a configured AI provider API key on the backend. Only aggregate totals are sent.'),
             TextField(controller: questionController, maxLines: 2,
               decoration: const InputDecoration(labelText: 'Ask a budgeting question')),
             const SizedBox(height: 8),

@@ -1,16 +1,13 @@
-# Email OTP Verification
+# 15. Email OTP Verification
 
-## Description
-Email-based one-time password verification.
+## Included implementation
+- `source/server.js`: SMTP-backed OTP send/verify endpoints, 10-minute expiry, 60-second resend cooldown, five-attempt limit, hashed OTP storage, and verified-email requirement at registration.
+- `source/auth_page.dart`: send, resend, and verify OTP UI.
+- `source/auth_service.dart`: Flutter client calls for `/api/auth/send-otp` and `/api/auth/verify-otp`.
+- `source/.env.example`: SMTP configuration template.
 
-## Related Source Files
-backend/server.js, backend/feature_routes.js, lib/project/app_services/auth_service.dart
+## Configuration
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `JWT_SECRET`, and `OTP_SECRET` in `backend/.env`. Never commit `backend/.env`.
 
-## Implementation Status
-Verification pending.
-
-## Verification
-Review the related source files and run the relevant tests before marking this feature as implemented.
-
-## Evidence
-Add screenshots, test results, and implementation details here.
+## Status
+Backend and Flutter flow are implemented. Real email delivery requires valid SMTP credentials; without them the API intentionally returns HTTP 503.

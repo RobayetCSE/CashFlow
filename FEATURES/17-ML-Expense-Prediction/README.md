@@ -1,16 +1,11 @@
-# ML Expense Prediction
+# 17. Expense Prediction
 
-## Description
-Machine-learning-based expense prediction and forecasting.
+## Included implementation
+- `source/advanced_features_page.dart`: on-device linear regression prediction using monthly expense history.
+- `source/feature_routes.js`: authenticated insights endpoint that supplies monthly aggregates.
 
-## Related Source Files
-Source implementation needs verification.
+## Algorithm and limits
+The app uses simple least-squares linear regression over monthly expense totals. It requires at least three months of history and clamps negative forecasts to zero. This is a lightweight trend estimate, not a trained production ML model.
 
-## Implementation Status
-Verification pending.
-
-## Verification
-Review the related source files and run the relevant tests before marking this feature as implemented.
-
-## Evidence
-Add screenshots, test results, and implementation details here.
+## Status
+Prediction code and the data endpoint are present. Prediction quality depends on transaction history; no separate Python/ML service or model artifact is included.

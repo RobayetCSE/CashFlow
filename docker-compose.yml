@@ -1,0 +1,19 @@
+services:
+  cashflow-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      PORT: 3000
+      CASHFLOW_DB: /app/backend/data/cashflow.sqlite
+    volumes:
+      - cashflow-data:/app/backend/data
+    restart: unless-stopped
+
+volumes:
+  cashflow-data:

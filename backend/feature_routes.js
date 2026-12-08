@@ -45,7 +45,7 @@ function totals(rows) {
 }
 
 async function handleGemini(res, json, summary, question) {
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
   if (!/^[a-zA-Z0-9._-]+$/.test(model)) {
     json(res, 503, { error: 'Set GEMINI_MODEL to a Gemini model ID.' });
     return;

@@ -1,16 +1,10 @@
-# Flutter Frontend
+# 19. Flutter Frontend
 
-## Description
-Flutter application interface, navigation, and feature integration.
+## Included source snapshot
+The `source/` directory contains copies of the current app entry point, authentication page/service, transaction page/features, embedded media page, advanced features page, style lab page, and `pubspec.yaml`.
 
-## Related Source Files
-lib/main.dart, lib/project/app_pages/
+## Runtime source of truth
+The maintained app code remains under `lib/`. These files are copied for feature review and should not be edited independently; update `lib/` and refresh the snapshot.
 
-## Implementation Status
-Verification pending.
-
-## Verification
-Review the related source files and run the relevant tests before marking this feature as implemented.
-
-## Evidence
-Add screenshots, test results, and implementation details here.
+## Status
+Flutter frontend source is present. Flutter SDK was not available in the review environment, so `flutter analyze` and `flutter test` could not be run here.

@@ -1,16 +1,13 @@
-# Docker and GitHub Actions
+# 20. Docker and GitHub Actions
 
-## Description
-Containerization and automated CI/CD workflows.
+## Included implementation
+- `source/Dockerfile`: Node.js 22 backend image with persistent SQLite data volume and health check.
+- `source/docker-compose.yml`: local backend service and named database volume.
+- `source/ci.yml`: CI workflow for backend syntax/feature tests, Flutter analyze/test, and Docker build.
+- `source/.dockerignore`: excludes local secrets, caches, and databases.
 
-## Related Source Files
-Docker and .github/workflows files - implementation needs verification.
+## Use
+From the repository root: `docker compose up --build`. Configure `backend/.env` from `backend/.env.example` before using authenticated or external-provider features.
 
-## Implementation Status
-Verification pending.
-
-## Verification
-Review the related source files and run the relevant tests before marking this feature as implemented.
-
-## Evidence
-Add screenshots, test results, and implementation details here.
+## Status
+Docker and CI configuration files are included in the project root and mirrored here for review. CI has not been run on GitHub from this environment.

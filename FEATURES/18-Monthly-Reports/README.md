@@ -1,16 +1,11 @@
-# Monthly Reports and Crystal Reports
+# 18. Monthly Reports
 
-## Description
-Monthly expense summaries, reporting, and Crystal Reports integration.
+## Included implementation
+- `source/feature_routes.js`: authenticated monthly report endpoint and CSV export endpoint.
+- `source/advanced_features_page.dart`: month selector, totals, and CSV copy action.
 
-## Related Source Files
-Source implementation needs verification.
+## Important distinction
+This implementation produces a JSON report and CSV. It is **not SAP Crystal Reports** and does not include a Crystal Reports runtime or `.rpt` template.
 
-## Implementation Status
-Verification pending.
-
-## Verification
-Review the related source files and run the relevant tests before marking this feature as implemented.
-
-## Evidence
-Add screenshots, test results, and implementation details here.
+## Status
+Monthly JSON/CSV reporting is implemented in the existing source. Crystal Reports integration is not implemented.

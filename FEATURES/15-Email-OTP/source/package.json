@@ -1,0 +1,25 @@
+{
+  "name": "cashflow-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "REST API for the CashFlow student project (Node.js built-ins + SQLite)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "test:features": "node --test feature_routes.test.js phone_otp.test.js email_otp.test.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "busboy": "^1.6.0",
+    "cloudinary": "^2.11.0",
+    "dotenv": "^18.0.9",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^10.3.1",
+    "graphql": "^16.11.0"
+  }
+}

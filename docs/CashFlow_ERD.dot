@@ -1,0 +1,25 @@
+digraph CashFlow {
+  graph [rankdir=LR, bgcolor="white", pad=0.23, nodesep=0.26,
+         label="CashFlow · SQLite entity relationship diagram", labelloc=t,
+         fontname="DejaVu Sans", fontsize=20, fontcolor="#12362f"];
+  node [shape=record, style="rounded,filled", fillcolor="#eef8f5",
+        color="#246c5b", fontname="DejaVu Sans", fontsize=10, margin="0.12,0.08"];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#496d63", arrowsize=0.64];
+
+  users [label="{users|PK user_id\lUK username\lUK email\lpassword_hash\lcreated_at\l}"];
+  verified_phones [label="{verified_phones|PK, FK user_id\lUK phone\l}"];
+  categories [label="{categories|PK category_id\lFK user_id\lname\ltype\licon\l}"];
+  transactions [label="{transactions|PK transaction_id\lFK user_id\lFK category_id\ltype\lamount\ldescription\ldate\ltime\l}"];
+  budgets [label="{budgets|PK budget_id\lFK user_id\lFK category_id\llimit_amount\lmonth\l}"];
+  attachments [label="{transaction_attachments|PK attachment_id\lFK transaction_id\lFK user_id\lUK cloudinary_public_id\lsecure_url\lresource_type\loriginal_filename\lmime_type\lfile_size\lcreated_at\l}"];
+  comments [label="{transaction_comments|PK comment_id\lFK transaction_id\lFK user_id\lmessage\lcreated_at\l}"];
+  reactions [label="{transaction_reactions|PK, FK transaction_id\lPK, FK user_id\lreaction\l}"];
+  ratings [label="{transaction_ratings|PK, FK transaction_id\lPK, FK user_id\lstars\l}"];
+
+  users -> verified_phones [label="0..1"];
+  users -> categories [label="0..*"]; users -> transactions [label="0..*"];
+  users -> budgets [label="0..*"]; categories -> transactions [label="0..*"];
+  categories -> budgets [label="0..*"];
+  users -> {attachments comments reactions ratings} [label="0..*"];
+  transactions -> {attachments comments reactions ratings} [label="0..*"];
+}

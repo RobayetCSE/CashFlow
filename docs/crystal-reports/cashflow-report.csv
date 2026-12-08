@@ -1,0 +1,4 @@
+date,type,category_name,amount,description
+"2026-10-03","income","Salary","20000","Demo salary"
+"2026-10-07","expense","Food","1200.50","Demo groceries"
+"2026-10-12","expense","Transport","300","Demo bus fare"

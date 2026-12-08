@@ -1,16 +1,12 @@
-# Gemini Budget Assistant
+# 21. Gemini Budget Assistant
 
-## Description
-AI-powered budget assistance and expense insights using Gemini.
+## Included implementation
+- `source/feature_routes.js`: authenticated `/api/feature/ai` route with Gemini `generateContent` integration and safe account-total context.
+- `source/advanced_features_page.dart`: Flutter question/answer UI.
+- Provider selection uses `CASHFLOW_AI_PROVIDER=gemini`.
 
-## Related Source Files
-Source implementation needs verification.
+## Configuration
+Set `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in `backend/.env`. Keep the API key on the backend; never embed it in Flutter or commit it.
 
-## Implementation Status
-Verification pending.
-
-## Verification
-Review the related source files and run the relevant tests before marking this feature as implemented.
-
-## Evidence
-Add screenshots, test results, and implementation details here.
+## Status
+Gemini backend integration and Flutter UI are present. A valid Google AI Studio API key, available model, network access, and quota are required for live responses. It is not possible to verify live Gemini calls without credentials.

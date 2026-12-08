@@ -4,6 +4,13 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('node:crypto');
+const { handleFeatureRoute } = require('./feature_routes');
+const { PhoneOtpService } = require('./phone_otp');
+
+if (process.env.CASHFLOW_TEST_MODE === '1' && !process.env.JWT_SECRET) {
+  process.env.JWT_SECRET = 'cashflow-test-only-secret-change-me';
+}
 
 const PORT = Number(process.env.PORT || 3000);
 const DB_PATH = process.env.CASHFLOW_DB || path.join(__dirname, 'cashflow.sqlite');
@@ -55,6 +62,14 @@ function createApiServer(dbPath = DB_PATH) {
       category_id INTEGER NOT NULL REFERENCES categories(category_id),
       limit_amount REAL NOT NULL CHECK(limit_amount > 0),
       month TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS email_otps (
+      email TEXT PRIMARY KEY,
+      code_hash TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      last_sent_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      verified_at INTEGER
     );
   `);
 
@@ -111,6 +126,107 @@ function createApiServer(dbPath = DB_PATH) {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = url.pathname;
     try {
+    if (await handleFeatureRoute(req, res, url, db, json)) return;
+
+    // Email OTP: SMTP configuration is required to send real messages.
+    if (req.method === 'POST' && pathname === '/api/auth/send-otp') {
+      const body = await readBody(req);
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        return json(res, 400, { error: 'Please enter a valid email' });
+      }
+      const smtpHost = process.env.SMTP_HOST;
+      const smtpUser = process.env.SMTP_USER;
+      const smtpPass = process.env.SMTP_PASS;
+      const mailFrom = process.env.MAIL_FROM || smtpUser;
+      if (!smtpHost || !smtpUser || !smtpPass || !mailFrom) {
+        return json(res, 503, { error: 'Email OTP is not configured. Set SMTP_HOST, SMTP_USER, SMTP_PASS and MAIL_FROM.' });
+      }
+      const now = Math.floor(Date.now() / 1000);
+      const previous = db.prepare('SELECT last_sent_at FROM email_otps WHERE email=?').get(email);
+      if (previous && now - previous.last_sent_at < 60) {
+        return json(res, 429, { error: 'Please wait before requesting another OTP.' });
+      }
+      if (!process.env.OTP_SECRET) {
+        return json(res, 503, { error: 'Email OTP is not configured. Set OTP_SECRET in backend/.env.' });
+      }
+      const otp = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      const pepper = process.env.OTP_SECRET;
+      const codeHash = crypto.createHash('sha256').update(`${pepper}:${email}:${otp}`).digest('hex');
+      const transporter = require('nodemailer').createTransport({
+        host: smtpHost,
+        port: Number(process.env.SMTP_PORT || 587),
+        secure: process.env.SMTP_SECURE === 'true',
+        auth: { user: smtpUser, pass: smtpPass },
+      });
+      await transporter.sendMail({
+        from: mailFrom,
+        to: email,
+        subject: 'Your CashFlow verification code',
+        text: `Your CashFlow email verification code is ${otp}. It expires in 10 minutes.`,
+      });
+      db.prepare(`INSERT INTO email_otps(email,code_hash,expires_at,last_sent_at,attempts,verified_at)
+        VALUES(?,?,?,?,0,NULL) ON CONFLICT(email) DO UPDATE SET
+        code_hash=excluded.code_hash, expires_at=excluded.expires_at,
+        last_sent_at=excluded.last_sent_at, attempts=0, verified_at=NULL`)
+        .run(email, codeHash, now + 600, now);
+      return json(res, 200, { message: 'OTP sent. Check your email.' });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/verify-otp') {
+      const body = await readBody(req);
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const otp = typeof body.otp === 'string' ? body.otp.trim() : '';
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || !/^\\d{6}$/.test(otp)) {
+        return json(res, 400, { error: 'Valid email and six-digit OTP are required' });
+      }
+      const record = db.prepare('SELECT * FROM email_otps WHERE email=?').get(email);
+      const now = Math.floor(Date.now() / 1000);
+      if (!record || record.verified_at || record.expires_at < now) {
+        return json(res, 400, { error: 'OTP is invalid or expired. Request a new code.' });
+      }
+      if (record.attempts >= 5) {
+        return json(res, 429, { error: 'Too many incorrect attempts. Request a new OTP.' });
+      }
+      if (!process.env.OTP_SECRET) {
+        return json(res, 503, { error: 'Email OTP is not configured. Set OTP_SECRET in backend/.env.' });
+      }
+      const pepper = process.env.OTP_SECRET;
+      const actual = crypto.createHash('sha256').update(`${pepper}:${email}:${otp}`).digest();
+      const expected = Buffer.from(record.code_hash, 'hex');
+      const matches = expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+      if (!matches) {
+        db.prepare('UPDATE email_otps SET attempts=attempts+1 WHERE email=?').run(email);
+        return json(res, 400, { error: 'Incorrect verification code' });
+      }
+      db.prepare('UPDATE email_otps SET verified_at=? WHERE email=?').run(now, email);
+      return json(res, 200, { verified: true, message: 'Email verified successfully!' });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/send-phone-otp') {
+      const body = await readBody(req);
+      try {
+        const service = new PhoneOtpService();
+        const result = await service.requestCode(body.phoneNumber);
+        return json(res, 200, { message: 'Phone verification code sent.', status: result.status });
+      } catch (error) {
+        const status = /not configured/i.test(error.message) ? 503 : 400;
+        return json(res, status, { error: error.message });
+      }
+    }
+
+    if (req.method === 'POST' && pathname === '/api/auth/verify-phone-otp') {
+      const body = await readBody(req);
+      try {
+        const service = new PhoneOtpService();
+        const result = await service.verifyCode(body.phoneNumber, body.code);
+        return json(res, result.verified ? 200 : 400, result);
+      } catch (error) {
+        const status = /not configured/i.test(error.message) ? 503 : 400;
+        return json(res, status, { error: error.message });
+      }
+    }
+
     // Register API
     // Login API
     if (req.method === 'POST' && pathname === '/api/auth/login') {
@@ -202,6 +318,11 @@ function createApiServer(dbPath = DB_PATH) {
         return json(res, 400, { error: 'Password must be at least 6 characters' });
       }
 
+      const verification = db.prepare('SELECT verified_at FROM email_otps WHERE email=?').get(email);
+      if (!verification || !verification.verified_at || Math.floor(Date.now() / 1000) - verification.verified_at > 86400) {
+        return json(res, 403, { error: 'Verify your email before registering.' });
+      }
+
       const existingUser = db.prepare(
         'SELECT user_id FROM users WHERE username = ? OR email = ?'
       ).get(username, email);
@@ -217,6 +338,7 @@ function createApiServer(dbPath = DB_PATH) {
       ).run(username, email, passwordHash);
 
       const newUserId = Number(result.lastInsertRowid);
+      db.prepare('DELETE FROM email_otps WHERE email=?').run(email);
 
       const defaultCategories = [
         ['Salary', 'income', 'payments'],
@@ -390,6 +512,16 @@ function createApiServer(dbPath = DB_PATH) {
 
   const server = http.createServer((req, res) => { handler(req, res); });
   server.database = db;
+  // Test-only helper: lets automated tests create a verified address without SMTP.
+  server.markEmailVerifiedForTest = (email) => {
+    const normalized = String(email).trim().toLowerCase();
+    const now = Math.floor(Date.now() / 1000);
+    db.prepare(`INSERT INTO email_otps(email,code_hash,expires_at,last_sent_at,attempts,verified_at)
+      VALUES(?,?,?, ?,0,?) ON CONFLICT(email) DO UPDATE SET
+      code_hash=excluded.code_hash, expires_at=excluded.expires_at,
+      last_sent_at=excluded.last_sent_at, attempts=0, verified_at=excluded.verified_at`)
+      .run(normalized, 'test-only', now + 600, now, now);
+  };
   return server;
 }
 
